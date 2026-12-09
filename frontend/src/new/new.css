@@ -323,12 +323,10 @@
 .nw-strip-row { margin: 8px 0 0; }
 .nw-count { margin-left: auto; font-size: 12px; color: var(--c-muted); align-self: center; }
 
-.nw-months { display: inline-flex; gap: 2px; vertical-align: middle; }
-.nw-mo { width: 14px; height: 16px; font-size: 12px; font-weight: 600; line-height: 14px; text-align: center; border: 1px solid color-mix(in srgb, var(--c-text) 28%, transparent); border-radius: 3px; color: var(--c-muted); }
-/* Round 28c: the large strip now renders 3-letter month abbreviations (Jan, Feb, ...) instead of single letters, so the
-   cell needs to be wide enough for 3 characters at a slightly smaller font; .nw-months already wraps to a second row
-   (flex-wrap: wrap, see canopy.css) if a narrow card can't fit all 12 on one line. */
-.nw-months-large .nw-mo { width: 30px; height: 24px; font-size: 10.5px; line-height: 22px; }
+.nw-months { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 3px; vertical-align: middle; }
+.nw-mo { width: 29px; height: 22px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; border: 1px solid color-mix(in srgb, var(--c-text) 28%, transparent); border-radius: 3px; color: var(--c-muted); }
+/* Both sizes show three-letter months; wrap instead of truncating. */
+.nw-months-large .nw-mo { width: 32px; height: 24px; font-size: 12px; line-height: 22px; }
 /* v1.2 fix: was color: var(--c-ok) on a background of var(--c-primary) - in the light theme those are two nearly identical
    dark greens (#1d5f2c on #1f5d3a), so the letter all but disappears into the filled cell ("the month ... is blocked").
    --c-on-primary is the token already used correctly for this exact background by the .v2-embedded variant below. */
@@ -1167,3 +1165,15 @@ select.nw-input option, select.nw-input optgroup { background: var(--c-info); co
 .nw-phchip:hover, .nw-phchip[aria-expanded="true"] { background: color-mix(in srgb, var(--c-info) 8%, transparent); }
 .nw-phchip:focus-visible, .nw-linkquiet:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 .nw-phchip-why { margin: 6px 0 0; font-size: 12px; line-height: 1.45; }
+
+/* Week 3: a bounded lookup in Help, available directly from the header. */
+.nw-assistant { border: 1px solid var(--c-line); border-radius: 12px; padding: 16px; margin-bottom: 20px; background: var(--c-surface); }
+.nw-assistant h3 { margin: 0 0 8px; }
+.nw-assistant-tag { font-size: 12px; font-weight: 600; color: var(--c-muted); }
+.nw-assistant-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.nw-assistant-examples .nw-btn { text-align: left; white-space: normal; }
+.nw-assistant-form { display: flex; align-items: flex-end; gap: 8px; }
+.nw-assistant-form > div { flex: 1; min-width: 0; }
+.nw-assistant-answer { border-top: 1px solid var(--c-line); margin-top: 12px; padding-top: 8px; overflow-wrap: anywhere; }
+.nw-assistant-answer p { margin: 6px 0; }
+.nw-assistant-launch { min-height: 36px; white-space: nowrap; }

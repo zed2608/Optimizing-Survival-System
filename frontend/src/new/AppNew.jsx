@@ -985,6 +985,7 @@ export default function AppNew() {
         </div>
         <Tabs tourId="h-tabs" className="nw-tabs-v2" label="Views" value={tab} onChange={setTab} items={TABS.map((x) => ({ id: x.id, label: x.label, icon: <Icon name={x.icon} size={18} /> }))} />
         <div className="nw-topright">
+          <button type="button" className="nw-btn nw-assistant-launch" onClick={() => help.openHelp()} title="Open the planting assistant">Ask</button>
           <SettingsMenu onAbout={() => setLanding(true)} onHelp={() => help.openHelp()} onTour={() => setToursOpen(true)} />
           <div className="nw-pill" role="status" data-tour="h-api">
             <span className={`nw-dot nw-dot-${apiState}`} aria-hidden="true" />
@@ -1372,6 +1373,8 @@ export default function AppNew() {
       )}
       {help.helpPage && (
         <HelpPage
+          species={species}
+          plan={planResult}
           initialFaq={help.helpPage.faq}
           usingRules={usingRules}
           screen={tab}

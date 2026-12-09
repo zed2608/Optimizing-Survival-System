@@ -305,11 +305,14 @@ def test_real_scores_csv_fallback_gives_the_same_S(ctx):
 @needs_data
 def test_real_benchmark_hungarian_is_best_and_random_blind_violates(ctx, tmp_path):
     bench, f = rp.run_benchmark(ctx, tmp_path)
-    assert f.exists() and len(bench) == 2 * 3 * 4 and set(bench.n_saplings) == {300} and set(bench.layout_mode) == {"points", "blocks"}      # points and blocks (round 9)
+    assert f.exists() and len(bench) == 2 * 3 * 5 and set(bench.n_saplings) == {300} and set(bench.layout_mode) == {"points", "blocks"}      # points and blocks, including the spatial pass (round 25)
     assert bench[bench.layout_mode == "points"].groupby("purpose").placed.max().eq(300).all()                                              # points: one sapling per square
     assert (bench[(bench.layout_mode == "blocks") & (bench.method == "hungarian")].placed < 60).all()                                      # blocks: a few squares hold the 300 trees
     for (layout, purpose), g in bench.groupby(["layout_mode", "purpose"]):
         g = g.set_index("method")
+        assert set(g.index) == {"hungarian", "greedy", "random_feasible", "random_blind", "spatial"}
+        assert g.loc["spatial", "violations_total"] == 0
+        assert g.loc["spatial", "cluster_violations_after"] <= g.loc["spatial", "cluster_violations_before"]
         assert g.total_W["hungarian"] >= g.total_W["greedy"] - 1e-6
         assert g.total_W["hungarian"] >= g.total_W["random_feasible"] and g.total_W["hungarian"] > g.total_W["random_blind"]
         assert g.violations_total[["hungarian", "greedy", "random_feasible"]].eq(0).all() and g.violations_total["random_blind"] > 0

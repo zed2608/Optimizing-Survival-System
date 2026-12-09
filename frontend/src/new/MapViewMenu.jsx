@@ -32,7 +32,7 @@ export default function MapViewMenu({ baseLayer, onBaseLayer, showField, onShowF
       }}
     >
       <button type="button" className="nw-mapview-btn" data-tour="m-mapview" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-        <Icon name="layers" /> Map view <Icon name={open ? 'up' : 'down'} size={14} />
+        <Icon name="layers" /> Map view · {detailed ? 'Detailed' : 'Simple'} <Icon name={open ? 'up' : 'down'} size={14} />
       </button>
       {open && (
         <div id={id} className="nw-mapview-menu" role="group" aria-label="Map view" data-tour="m-mapview-menu">

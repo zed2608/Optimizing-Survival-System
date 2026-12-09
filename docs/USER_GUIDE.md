@@ -106,7 +106,7 @@ Pick the first and last day you could plant. Up to 366 days, and the start canno
 
 **9. The month strip**
 
-Twelve letters, January to December. A ring marks the months your dates touch. Species list their own best months, so you can compare.
+Twelve month abbreviations, January to December. A ring marks the months your dates touch. Species list their own best months, so you can compare.
 
 **10. Jump to the next season**
 
@@ -352,7 +352,7 @@ S is site suitability, P is purpose fit, W is the overall score (S times P, and 
 
 **12. The month strip**
 
-Twelve letters from January to December. Filled letters are the best planting months of this species; a ring marks the months of your dates.
+Twelve month abbreviations from January to December. Filled months are the best planting months of this species; a ring marks the months of your dates.
 
 **13. Why this score?**
 

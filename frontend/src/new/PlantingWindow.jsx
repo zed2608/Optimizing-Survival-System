@@ -18,16 +18,17 @@ export default function PlantingWindow({ win, species }) {
 
   return (
     <div>
+      <p className="nw-hint">Choose the dates when planting is planned. Compare the highlighted months with each species’ recommended planting season.</p>
       <div className="nw-dates" data-tour="s-dates">
         <div>
           <label className="nw-label" htmlFor="nw-start">
-            Start
+            Planting start
           </label>
           <input id="nw-start" type="date" className="nw-input" min={win.today} value={win.raw.start} aria-invalid={!!win.error} aria-describedby={win.error ? 'nw-window-error' : undefined} onChange={(e) => { setJumped(''); win.setStart(e.target.value) }} />
         </div>
         <div>
           <label className="nw-label" htmlFor="nw-end">
-            End
+            Planting end
           </label>
           <input
             id="nw-end"

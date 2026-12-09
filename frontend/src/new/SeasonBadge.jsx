@@ -5,9 +5,7 @@ import { BEST_MONTHS_NOTE, monthsTextFull, SEASON_WORDS } from './season.js'
 
 // The season of one species for the chosen dates: a badge with WORDS and a symbol (never colour alone) and the 12-month strip
 // (planting months filled, window months ringed). `season` is the season object of the API ({status, window_months, species_months, months_in_window}).
-// The strip's single letters (J F M A M J J A S O N D) were flagged at the defense as unclear on their own, but spelling every
-// row out in words would add back the text-overload this app is also trying to cut - so the compact strip stays, with a small
-// "?" (the same per-row info pattern already used elsewhere) that spells the months out in full on demand.
+// Compact strips use month abbreviations, with full names available in the tooltip.
 export default function SeasonBadge({ season, strip = true, best = strip, className = '' }) {
   if (!season) return null
   const w = SEASON_WORDS[season.status] ?? SEASON_WORDS.unknown

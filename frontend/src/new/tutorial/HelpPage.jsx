@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../Icon.jsx'
+import PlantingAssistant from './PlantingAssistant.jsx'
 import { matchFaq } from './faqSearch.js'
 import { FAQ, GLOSSARY, SCREENS, faqAnswer } from './tutorialContent.js'
 import { guideTours } from '../tours/guideText.js'
@@ -56,7 +57,7 @@ function PrintGuide() {
 }
 
 // The Help page (full screen): searchable questions and answers, a short glossary, the tour buttons and "Print this guide".
-export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickTour, usingRules = false }) {
+export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickTour, usingRules = false, species, plan }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(initialFaq ?? null)
   const closeRef = useRef(null)
@@ -99,6 +100,7 @@ export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickT
         </div>
       </div>
       <div className="nw-helppage-body">
+        <PlantingAssistant species={species} plan={plan} />
         <p className="nw-helppage-lead">The tour of this page explains {SCREENS[screen]?.name ?? 'the page that is open'}. All tours lists a tour for every page and a short one for every section.</p>
         <label className="nw-label" htmlFor="nw-help-search">
           Search the questions
