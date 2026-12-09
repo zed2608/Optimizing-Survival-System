@@ -1,18 +1,20 @@
-# Python Environments
+# Preserve tracked research artifacts; ignore generated local files
 .venv/
 __pycache__/
+*.py[cod]
 greening_records.db
-
-# React Environments
 node_modules/
-
-# Security
+frontend/dist/
+.env
+.env.*
 *.env
-
-# GIS Heavy Files
 *.tif
 *.ovr
 *.pkl
+
+san_mateo_rf_model.pkl
+soil_encoder.pkl
+.pytest_cache/
 
 data/processed/scores/
 data/processed/plans/
