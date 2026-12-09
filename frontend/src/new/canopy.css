@@ -415,6 +415,9 @@
 
 /* ---- Phase 6: System Analytics ------------------------------------------------------------------------------------------------------------------------------- */
 .nw-root .an-root { display: grid; gap: var(--sp-4); color: var(--c-text); }
+.an-view-toolbar { display: flex; justify-content: flex-end; margin: 0 0 calc(var(--sp-2) * -1); }
+.an-view-toolbar .nw-seg { display: flex; width: auto; }
+.an-view-toolbar .nw-segbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; min-height: 36px; }
 .an-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--sp-3); align-items: end; }
 .an-filters label { display: grid; gap: 4px; }
 .an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); }
@@ -427,6 +430,13 @@
    "keep Analytics to one screen, not endlessly scrollable; click an item to reveal its details"). Each row is one line (title +
    a short summary) until clicked; opening one does not resize or move the others. */
 .an-grid { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); }
+.nw-root .an-tiles .an-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.nw-root .an-tiles .an-chart-body { max-height: 560px; overflow: auto; }
+.nw-root .an-tiles .an-chart-toggle-text { display: grid; align-content: start; gap: 3px; }
+.nw-root .an-tiles .an-chart-toggle-text h3 { line-height: 1.25; }
+.nw-root .an-tiles .an-chart-summary { line-height: 1.35; }
+.nw-root .an-tiles .an-chart-tools { align-items: center; }
+@media (max-width: 900px) { .nw-root .an-tiles .an-grid { grid-template-columns: 1fr; } }
 .an-chart { display: grid; gap: 0; align-content: start; padding: 0; }
 .an-chart-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; background: none; border: 0; padding: var(--sp-3) var(--sp-4); margin: 0; cursor: pointer; color: inherit; font: inherit; text-align: left; border-radius: var(--r-md); }
 .an-chart-toggle:hover { background: var(--c-surface-2); }
@@ -439,6 +449,7 @@
 .an-svg { width: 100%; height: auto; display: block; }
 .an-grid-line, .an-svg .an-grid { stroke: var(--c-line); stroke-width: 1; }
 .an-svg .an-tick { fill: var(--c-muted); font-size: 12px; font-family: var(--font); }
+.an-svg .an-tick-horizontal { font-size: 11px; }
 .an-svg .an-axis { fill: var(--c-text); font-size: 12px; font-weight: 600; font-family: var(--font); }
 .an-svg .an-val { fill: var(--c-text); font-size: 12px; font-family: var(--font); }
 .an-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-xs); }
