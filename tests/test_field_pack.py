@@ -268,7 +268,7 @@ def test_a_kit_that_was_changed_or_made_with_another_formula_is_refused(tmp_path
 @needs_node
 @needs_node
 def test_core_tests_in_node():
-    r = subprocess.run([NODE, "--test", str(ROOT / "fieldpack" / "core.test.mjs")], capture_output=True, text=True, timeout=120)
+    r = subprocess.run([NODE, "--test", "--test-reporter=tap", str(ROOT / "fieldpack" / "core.test.mjs")], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1500:]
     assert "# fail 0" in r.stdout and "# pass 23" in r.stdout
 

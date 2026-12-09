@@ -386,7 +386,7 @@ def test_the_node_tests_of_the_planter_link_and_its_qr_code_pass():
     node = shutil_which("node")
     if node is None:
         pytest.fail("node is needed for the planter link tests")
-    r = subprocess.run([node, "--test", "src/new/planterLink.test.mjs"], cwd=ROOT / "frontend", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    r = subprocess.run([node, "--test", "--test-reporter=tap", "src/new/planterLink.test.mjs"], cwd=ROOT / "frontend", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-500:]
     assert "# pass 6" in r.stdout and "# fail 0" in r.stdout
 

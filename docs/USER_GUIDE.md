@@ -382,7 +382,7 @@ Short advice for this species, for example about watering, shade or grafted stoc
 
 ### Studio: a saved plan
 
-The plan panel: Plan, Field kit, Progress (opens your latest saved plan).
+The plan panel: Plan, Field kit, Progress, Survival and Report (opens your latest saved plan).
 
 #### Plan
 
@@ -390,9 +390,9 @@ The plan panel: Plan, Field kit, Progress (opens your latest saved plan).
 
 Trees, blocks and hectares. A block is one 100 m square planted at the species spacing.
 
-**2. Three tabs**
+**2. Plan sections**
 
-Plan shows what to plant where. Field kit builds the files and the planter link for the team. Progress counts what has been planted.
+Plan shows what to plant where. Field kit builds files and a planter link. Progress and Survival show confirmed blocks and recorded checks, when available. Report summarizes the campaign and downloads a CSV.
 
 **3. Good to know**
 

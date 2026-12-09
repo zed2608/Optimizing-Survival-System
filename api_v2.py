@@ -3960,10 +3960,16 @@ def plan_report(plan_id: str, d=Depends(D)):
     a budget request. Works for any plan; the survival and aging sections are empty (not guessed) until blocks are confirmed planted."""
     plan, summary = load_plan(d, plan_id)
     campaign = campaign_info(summary)
+    is_blocks = fv.is_blocks_plan(plan)
+    planned = int(plan.trees_planned.sum()) if is_blocks else int(len(plan))
+    blocks = block_progress(d, plan_id, plan) if is_blocks else []
     what_when_where = {
         "campaign": campaign, "purpose": summary.get("purpose"), "layout_mode": "blocks" if fv.is_blocks_plan(plan) else "points",
         "species": sorted(plan.species.unique().tolist()) if "species" in plan.columns else sorted(plan.species_id.unique().tolist()),
-        "n_species": int(plan.species_id.nunique()), "trees_requested": int(plan.trees_planned.sum()) if fv.is_blocks_plan(plan) else int(len(plan)),
+        "n_species": int(plan.species_id.nunique()),
+        "trees_requested": summary.get("n_saplings_requested"),
+        "trees_planned": planned,
+        "trees_confirmed_planted": sum(b["trees_planted"] for b in blocks) if is_blocks else None,
         "barangays": sorted({barangay_display_of(d, int(pid)) for pid in plan.point_id.astype(int) if barangay_display_of(d, int(pid))}),
     }
     survival = None

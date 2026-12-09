@@ -1,0 +1,23 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { reportRows, reportCsv } from './planReport.js'
+const base = { plan_id: 'P1', what_when_where: { campaign: { name: '=2+2', unit: 'A, B' }, trees_requested: 50, trees_planned: 35, trees_confirmed_planted: 0, species: ['Narra'], barangays: ['Maly'] }, survival: { available: false, reason: 'No confirmed planting' }, aging: { note: 'No long-term data' } }
+const row = (report, label) => reportRows(report).find(([, key]) => key === label)[2]
+test('reports requested, assigned and confirmed planted separately; absent survival is not zero', () => {
+  assert.equal(row(base, 'Trees requested'), '50')
+  assert.equal(row(base, 'Trees assigned in plan'), '35')
+  assert.equal(row(base, 'Trees confirmed planted'), '0')
+  assert.equal(row(base, 'Trees alive (latest recorded checks)'), 'Not recorded')
+  assert.equal(row(base, 'Threshold evaluation'), 'Not evaluated')
+})
+test('no observed checks does not show an assumed survival count', () => {
+  const r = { ...base, survival: { summary: { points_checked: 0, trees_alive_latest: 0, trees_dead_latest: 0 }, threshold: { measured_pct: null, met: null } } }
+  assert.equal(row(r, 'Trees alive (latest recorded checks)'), 'Not recorded')
+  assert.equal(row(r, 'Measured rate at threshold round (%)'), 'Not recorded')
+})
+test('CSV quotes commas and blocks spreadsheet formula injection', () => {
+  const csv = reportCsv(base)
+  assert.ok(csv.includes('"Name","\'=2+2"'))
+  assert.ok(csv.includes('"Responsible unit","A, B"'))
+  assert.ok(csv.includes('"Trees requested","50"'))
+})

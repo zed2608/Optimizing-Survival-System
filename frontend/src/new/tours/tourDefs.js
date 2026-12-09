@@ -220,14 +220,14 @@ const STUDIO_PLAN = {
   page: 'studio',
   requires: 'plan',
   title: T('Plan & Map: a saved plan', 'Plan & Map: isang naka-save na plano'),
-  blurb: T('The plan panel: Plan, Field kit, Progress (opens your latest saved plan).', 'Ang plan panel: Plan, Field kit, Progress (binubuksan ang pinakabagong naka-save mong plano).'),
+  blurb: T('The plan panel: Plan, Field kit, Progress, Survival and Report (opens your latest saved plan).', 'Ang plan panel: Plan, Field kit, Progress, Survival at Report (binubuksan ang pinakabagong naka-save mong plano).'),
   sections: [
     {
       id: 'plan',
       title: T('Plan', 'Plano'),
       steps: [
         S('numbers', 'r-plan-numbers', T('The plan in three numbers', 'Ang plano sa tatlong numero'), T('Trees, blocks and hectares. A block is one 100 m square planted at the species spacing.', 'Mga puno, block at ektarya. Ang block ay isang 100 m na parisukat na tinatamnan ayon sa layo ng species.'), null, { setup: planOpen }),
-        S('tabs', 'r-plan-tabs', T('Three tabs', 'Tatlong tab'), T('Plan shows what to plant where. Field kit builds the files and the planter link for the team. Progress counts what has been planted.', 'Ipinapakita ng Plan kung ano ang itatanim at saan. Gumagawa ang Field kit ng mga file at planter link para sa pangkat. Binibilang ng Progress ang naitanim na.'), null, { setup: planOpen }),
+        S('tabs', 'r-plan-tabs', T('Plan sections', 'Mga seksyon ng plano'), T('Plan shows what to plant where. Field kit builds files and a planter link. Progress and Survival show confirmed blocks and recorded checks, when available. Report summarizes the campaign and downloads a CSV.', 'Ipinapakita ng Plan kung ano ang itatanim at saan. Gumagawa ang Field kit ng mga file at planter link. Ipinapakita ng Progress at Survival ang nakumpirmang block at naitalang check, kung mayroon. Ang Report ay buod ng kampanya at may mada-download na CSV.'), null, { setup: planOpen }),
         S('notes', 'r-plan-notes', T('Good to know', 'Mabuting malaman'), T('Short notes that need attention: zoning, steep slopes, satellite ground cover, the season.', 'Mga maikling tala na kailangan ng pansin: zoning, matarik na dalisdis, satellite ground cover, panahon.'), null, { setup: planTab('plan-notes', 'plan'), optional: true }),
       ],
     },

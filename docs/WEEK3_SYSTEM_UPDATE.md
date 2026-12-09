@@ -44,3 +44,19 @@ Block scenarios had 0 → 0 recorded cluster counts; all six spatial scenarios h
 - Confirm satellite credentials/data availability, export/report requirements, and survival field data. Do not imply deployment or completed field validation.
 - Align manuscript Chapter 4 with actual code: RF agreement with expert-rule targets is not validation of real-world survival; describe spatial penalty, hard constraints, planting layouts, testing setup and limitations accurately.
 - Obtain the required adviser/instructor signatures on the actual submission documents. No signature or percentage is asserted by this note.
+
+## Follow-up verification and reporting — 10 December 2026
+
+- Added a **Report** section to a saved plan. It displays requested trees, assigned trees, confirmed planted trees, latest recorded observations, threshold coverage, and long-term monitoring limitations. The CSV export preserves missing values as "Not recorded" and protects spreadsheet cells from formula injection.
+- Corrected the existing report endpoint's requested-tree count: previously it represented the assigned count, which could understate an unmet request. Points-mode plans explicitly report confirmed-planted counts as unavailable, not zero.
+- Corrected the map-loading theme colors to follow the active theme; the two older Node test wrappers now request TAP output explicitly for compatibility with current Node.
+- Updated the guided tour and manual for the new plan report section.
+- Final selected Python regression suite: **249 passed, 22 skipped, 0 failed** (86 warnings, including existing dependency and NaN warnings). This is a selected suite, not the entire repository.
+- Final frontend suite: **132 passed, 0 failed**; production build and targeted lint passed.
+- Browser smoke tests using a local Chromium executable and the packaged default RF score source: desktop and mobile assistant, live 45-species query, Narra planting months, Simple/Detailed map switches, Jan–Dec planting-window labels, saved plan opening, Report tab, downloadable CSV, and Survival tab all passed. The test plan contained 60 requested trees and 60 assigned trees across 7 blocks. The default /health source was RF (no fallback).
+- Separate browser and API tests used a clearly named synthetic campaign with a confirmed-planted block and a synthetic survival observation. Reported counts and the threshold evaluation matched the test inputs. **These are test records, not actual survival findings.** No changes were made to live deployment or real field records.
+- Imagery tiles from external providers were not comprehensively validated; mobile assistant layout was checked, not every screen. Group review, approved field data, satellite credentials and the adviser/instructor signatures remain pending.
+
+### Reproduction before checking
+
+Open a saved campaign under Campaign Logs → open its plan → Report, then Download report (CSV). For a campaign with no confirmed planting, the report must show zero confirmed trees in blocks mode and unavailable survival observations. For points mode, confirmed-planted counts are unavailable. Do not enter demo observations into the live system.

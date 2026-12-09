@@ -10,12 +10,10 @@
 .nw-map { position: absolute; inset: 0; }
 /* v1.2: while the municipality outlines are still loading (the first paint, or a slow connection), the map area used to be
    whatever the page background happens to be until Leaflet mounts and paints its own tiles - on a narrow/mobile view that
-   showed as an unexplained plain block under the floating season notice. This names it instead, in the same dark tone
-   MapNew already uses as the map's own placeholder background, so the moment reads as "loading", not "broken". */
-.nw-map-loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #0b1220; color: #e8ecf1; font-size: 14px; }
-/* explicit colours, not the theme's --c-line/--brand: this overlay's background is the fixed dark navy above in every theme,
-   so a theme-token border (dark green in dark mode) could land low-contrast on it the same way the month-strip letters did. */
-.nw-map-loading .spinner { width: 28px; height: 28px; border-width: 3px; border-color: #3a4a5c; border-top-color: #8ccf6d; }
+   showed as an unexplained plain block under the floating season notice. Use the active theme’s background and text tokens so the moment reads as "loading", not "broken". */
+.nw-map-loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--c-bg); color: var(--c-text); font-size: 14px; }
+/* Spinner follows the same theme palette as the loading overlay. */
+.nw-map-loading .spinner { width: 28px; height: 28px; border-width: 3px; border-color: var(--c-line); border-top-color: var(--c-accent-text); }
 
 /* TOP GLASS NAVIGATION BAR */
 .nw-topbar {
@@ -785,7 +783,7 @@
 .nw-notelist { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .nw-notelist li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px; line-height: 1.4; }
 .nw-notelist li .nw-icon { flex: none; margin-top: 3px; }
-.nw-ptabs { display: flex; gap: 4px; margin: 0 0 8px; background: var(--c-surface-2); padding: 4px; border-radius: var(--nw-radius, 8px); }
+.nw-ptabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; background: var(--c-surface-2); padding: 4px; border-radius: var(--nw-radius, 8px); }
 .nw-ptab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; padding: 8px 6px; font: inherit; font-size: 14px; font-weight: 600; color: var(--c-text); border-radius: var(--nw-radius, 8px); cursor: pointer; }
 .nw-ptab.is-active { background: var(--nw-accent-strong, var(--c-primary)); color: var(--c-on-primary); }
 .nw-planid { margin: 8px 0 0; font-size: 12px; color: var(--c-muted); }
@@ -1177,3 +1175,9 @@ select.nw-input option, select.nw-input optgroup { background: var(--c-info); co
 .nw-assistant-answer { border-top: 1px solid var(--c-line); margin-top: 12px; padding-top: 8px; overflow-wrap: anywhere; }
 .nw-assistant-answer p { margin: 6px 0; }
 .nw-assistant-launch { min-height: 36px; white-space: nowrap; }
+
+.nw-report-fields { display: grid; gap: 8px; margin: 0; }
+.nw-report-fields > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--c-line); }
+.nw-report-fields dt { color: var(--c-muted); font-weight: 600; }
+.nw-report-fields dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .nw-report-fields > div { grid-template-columns: 1fr; gap: 4px; } }

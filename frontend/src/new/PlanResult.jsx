@@ -8,6 +8,7 @@ import KitControls from './KitControls.jsx'
 import MatchChip from './MatchChip.jsx'
 import PlanPh from './PlanPh.jsx'
 import PlanProgress from './PlanProgress.jsx'
+import PlanReport from './PlanReport.jsx'
 import SurvivalPanel from './SurvivalPanel.jsx'
 import PlanWeather from './PlanWeather.jsx'
 import AdviceSection from './AdviceSection.jsx'
@@ -22,11 +23,12 @@ const TABS = [
   { id: 'kit', label: 'Field kit', icon: 'printer' },
   { id: 'progress', label: 'Progress', icon: 'bars' },
   { id: 'survival', label: 'Survival', icon: 'tree' },
+  { id: 'report', label: 'Report', icon: 'clipboard' },
 ]
 const MAX_NOTES = 3 // "Good to know": at most this many bullets in the Simple view
 
-// The result card of a created plan: a header (name, one sentence, three big numbers), a "Check first" box only when something needs attention, then three tabs:
-// Plan (the mix, notes, planned blocks, weather), Field kit (two big buttons) and Progress. The Detailed view keeps the technical lines and numbers of before.
+// The result card of a created plan: a header (name, one sentence, three big numbers), a "Check first" box only when something needs attention, then plan sections:
+// Plan, Field kit, Progress, Survival and Report (the monitoring tabs are only for blocks). The Detailed view keeps the technical lines and numbers of before.
 export default function PlanResult({ result, speciesInfo, view, onView, onOpenPoint, onAnother, onOpenWeather, includeUnzoned = true, fieldVersion = 0, onTopUp, onOpenPlan, onShowOnMap }) {
   const [q, setQ] = useState('')
   const [only, setOnly] = useState('')
@@ -383,6 +385,12 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
             </div>
             <SurvivalPanel planId={result.plan_id} full={full} />
           </section>
+        </div>
+      )}
+
+      {tab === 'report' && (
+        <div role="tabpanel" id="nw-ppanel-report" aria-labelledby="nw-ptab-report">
+          <PlanReport planId={result.plan_id} version={fieldVersion} />
         </div>
       )}
 

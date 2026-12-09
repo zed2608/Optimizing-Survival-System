@@ -382,3 +382,44 @@ def test_point_list_import_keeps_the_old_words_and_planted_means_all_trees(clien
     b0, b1 = by[int(points[0]["point_id"])], by[int(points[1]["point_id"])]
     assert b0["state"] == "done" and b0["trees_planted"] == b0["trees_planned"]
     assert b1["field_status"] == "verified_plantable" and b1["state"] == "to_do"
+
+# Week 3: campaign reporting must distinguish allocation, confirmed planting and actual observation.
+def test_campaign_report_distinguishes_counts_and_requires_observation(client, data, tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "survival_db", tmp_path / "survival.db")
+    j = make(client)
+    pid = j["plan_id"]
+    url = f"/plans/{pid}/report"
+    r = client.get(url)
+    assert r.status_code == 200
+    report = r.json()
+    w = report["what_when_where"]
+    assert w["trees_requested"] == 300
+    assert w["trees_planned"] == sum(i["trees_planned"] for i in j["plan"])
+    assert w["trees_confirmed_planted"] == 0
+    assert report["survival"]["available"] is False
+    assert client.get(f"/plans/{pid}/survival").status_code == 400
+
+    item = j["plan"][0]
+    planted = item["trees_planned"]
+    assert mark(client, j, 0).status_code == 201
+    r = client.get(url).json()
+    assert r["what_when_where"]["trees_confirmed_planted"] == planted
+    assert r["survival"]["summary"]["points_checked"] == 0
+    assert r["survival"]["threshold"]["measured_pct"] is None
+
+    observation = {"plan_id": pid, "point_id": item["point_id"], "round_label": "1_year", "status": "survived",
+                   "trees_total": planted, "trees_alive": planted, "trees_dead": 0, "observer": "Synthetic QA test"}
+    assert client.post("/survival-checks", json=observation).status_code == 201
+    r = client.get(url).json()
+    assert r["survival"]["summary"]["trees_alive_latest"] == planted
+    assert r["survival"]["threshold"]["measured_pct"] == 100.0
+    assert r["survival"]["threshold"]["points_at_round"] == 1
+
+
+def test_points_report_does_not_assume_confirmed_planting(client):
+    j = make(client, {"layout_mode": "points", "n_saplings": 20})
+    r = client.get(f"/plans/{j['plan_id']}/report").json()
+    assert r["what_when_where"]["trees_requested"] == 20
+    assert r["what_when_where"]["trees_planned"] == len(j["plan"])
+    assert r["what_when_where"]["trees_confirmed_planted"] is None
+    assert r["survival"]["available"] is False
