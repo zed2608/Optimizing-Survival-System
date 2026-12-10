@@ -319,6 +319,8 @@
 .nw-dates .nw-input { margin-bottom: 4px; color-scheme: dark; }
 .nw-error { color: var(--c-danger); font-size: 12px; margin: 0 0 8px; font-weight: 600; }
 .nw-strip-row { margin: 8px 0 0; }
+.nw-month-range { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 14px; }
+.nw-month-range-label { color: var(--c-muted); }
 .nw-count { margin-left: auto; font-size: 12px; color: var(--c-muted); align-self: center; }
 
 .nw-months { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 3px; vertical-align: middle; }
