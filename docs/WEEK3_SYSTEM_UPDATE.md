@@ -93,3 +93,12 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 - Expanded CI to run all `frontend/src/new/*.test.mjs` files. Latest frontend run passed **112 Node tests (0 failed)**, as well as nine focused tests, production build and lint. The two Node runs overlap; do not add their counts together.
 - First full backend CI run: **428 passed, 16 failed, 49 errors, 543 skipped**. The major reproducibility blocker is missing ignored/generated `data/processed/scores/site_scores.csv` and related database/model/pair artifacts in fresh CI checkout. Additional failures include out-of-date `docs/USER_GUIDE.md` and a mismatch between expected release hash and a freshly reconstructed one. Investigate provenance, not blanket-skip failures or alter expectations to make CI green.
 - Backend remains **not green**. Previous selected 249 backend passes do not establish full regression. Browser/mobile E2E, external imagery, real field validation, adviser/instructor acceptance, and integration/deployment remain pending. `deploy-sandbox` is unchanged.
+
+### Backend source-integrity and CI environment improvements — 10 December 2026
+
+- Regenerated `docs/USER_GUIDE.md` directly from the tour/FAQ generator and enforced parity in CI.
+- Confirmed the frozen species and source CSV SHA-256 values are reproduced **exactly** when only Git-normalized LF record separators are reconstructed as original CRLF (45 and 46 record separators respectively). This establishes that `51d87d5d7c67` from a fresh checkout was a line-ending artifact, not evidence of changed species content.
+- Added a hash-gated restoration confined to temporary GitHub Actions runner copies; verified `34964a09fe44` after restoration. Committed raw CSV files and dataset release remain unchanged.
+- Following that correction and the documentation/runtime improvements, complete backend CI reached **434 passed, 10 failed, 49 errors, 543 skipped** on an earlier run. The missing ignored score files remain the dominant blocker.
+- Replaced the deployment import-scan regex with Python AST import detection, and declared Starlette (directly imported by API) in deployment dependencies. Next backend CI reported **435 passed, 9 failed, 49 errors, 543 skipped**, showing the dependency check was resolved.
+- Added frontend package installation to backend CI for Python-invoked Node regression tests; verification of this newest change must be read from its own GitHub Actions run. Do not claim complete backend pass.
