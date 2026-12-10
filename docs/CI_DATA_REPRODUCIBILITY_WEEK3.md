@@ -65,3 +65,10 @@ GitHub Actions run `48467925299`, after installing the frontend packages in the 
 The seven remaining failures are concentrated in generated score/soil/pH integration artifacts, hard-mode pair table, and a stale generated `docs/FIELD_PACK_FILIPINO_REVIEW.md`. The 49 errors overwhelmingly report missing `data/processed/scores/site_scores.csv` from the clean GitHub checkout. This is still a **failed whole-backend suite**; do not treat the number of passing tests as overall system completion.
 
 Next safe tasks: regenerate the Filipino review document from `fieldpack/strings.js` and inspect the diff; then prepare a versioned, reproducible derived-data build or authorized test fixture strategy for the ignored score artifacts. Do not commit private field records, change frozen research values, or blanket-skip failures.
+
+## Filipino field-pack review re-synchronization — 10 December 2026
+
+- Regenerated `docs/FIELD_PACK_FILIPINO_REVIEW.md` from the authoritative bilingual `fieldpack/strings.js` using `python scripts/export_field_pack_strings.py`. The generated document replaces a stale/encoding-drifted copy; the underlying translations and research data were not changed.
+- Replaced the one-off CI capture step with `python scripts/export_field_pack_strings.py --check` to reject future drift.
+- In CI run `48468748034`, running the generator before the test temporarily resolved the review-file mismatch, leaving **438 passed, 6 failed, 49 errors, 543 skipped**. A fresh run without generation is required to confirm the committed document matches the source.
+- No synthesized score tables have been created. The 49 errors still require reproducible provision of ignored score artifacts; other remaining failures must be evaluated individually.
