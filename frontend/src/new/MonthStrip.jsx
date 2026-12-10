@@ -12,15 +12,26 @@ import { MONTH_LETTERS, MONTH_SHORT, monthsText } from './season.js'
 // abbreviations (Jan, Feb, Mar, ...) instead, removing the ambiguity at the glyph itself rather than only in a caption.
 export default function MonthStrip({ filled = null, ring = null, size = 'small', label = '', tourId }) {
   const f = new Set(filled ?? [])
-  const r = new Set(ring ?? [])
+  const r = ring === null ? null : new Set(ring)
+  const ringOnly = filled === null && ring !== null
   const parts = []
   if (filled !== null) parts.push(`Planting months: ${monthsText([...f].sort((a, b) => a - b))}.`)
-  if (ring !== null) parts.push(`Your dates cover: ${monthsText([...r].sort((a, b) => a - b))}.`)
+  if (ring !== null) parts.push(`Your dates cover: ${monthsText(ring)}.`)
+
+  if (ringOnly) {
+    const selected = ring.map((month) => MONTH_SHORT[month - 1])
+    return (
+      <span className={`nw-months nw-months-selected nw-months-${size}`} role="img" aria-label={label || parts.join(' ')} data-tour={tourId}>
+        {selected.join(' - ')}
+      </span>
+    )
+  }
+
   const glyphs = size === 'large' ? MONTH_SHORT : MONTH_LETTERS
   return (
     <span className={`nw-months nw-months-${size}`} role="img" aria-label={label || parts.join(' ')} data-tour={tourId}>
       {glyphs.map((l, i) => (
-        <span key={i} className={`nw-mo ${f.has(i + 1) ? 'is-filled' : ''} ${r.has(i + 1) ? 'is-ring' : ''}`} aria-hidden="true">
+        <span key={i} className={`nw-mo ${f.has(i + 1) ? 'is-filled' : ''} ${r?.has(i + 1) ? 'is-ring' : ''}`} aria-hidden="true">
           {l}
         </span>
       ))}

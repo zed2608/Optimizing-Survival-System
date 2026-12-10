@@ -324,6 +324,7 @@
 .nw-count { margin-left: auto; font-size: 12px; color: var(--c-muted); align-self: center; }
 
 .nw-months { display: inline-flex; gap: 2px; vertical-align: middle; }
+.nw-months-selected { min-height: 24px; align-items: center; padding: 3px 8px; border: 1px solid var(--c-info); border-radius: 8px; background: color-mix(in srgb, var(--c-info) 10%, transparent); color: var(--c-text); font-size: 12px; font-weight: 600; }
 .nw-mo { width: 14px; height: 16px; font-size: 12px; font-weight: 600; line-height: 14px; text-align: center; border: 1px solid color-mix(in srgb, var(--c-text) 28%, transparent); border-radius: 3px; color: var(--c-muted); }
 /* Round 28c: the large strip now renders 3-letter month abbreviations (Jan, Feb, ...) instead of single letters, so the
    cell needs to be wide enough for 3 characters at a slightly smaller font; .nw-months already wraps to a second row
