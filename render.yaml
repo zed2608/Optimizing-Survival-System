@@ -1,0 +1,25 @@
+# Render blueprint (optional): lets Render read these settings instead of you typing them. docs/DEPLOYMENT.md says how to use it.
+# Field names follow Render's blueprint format as I know it; re-check them on Render's official pages (render.com/docs/blueprint-spec) before relying on them.
+services:
+  - type: web
+    name: optimizing-survival
+    runtime: docker
+    plan: free
+    branch: deploy-sandbox
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /ping
+    autoDeploy: false
+    envVars:
+      - key: OS_PUBLIC_MODE
+        value: "1"
+      - key: OS_RESET_HOURS
+        value: "24"
+      # Satellite map layer (round 23, provisional): a free Copernicus Data Space Ecosystem / Sentinel Hub OAuth client,
+      # created by the team in their Copernicus dashboard. `sync: false` means Render does NOT read a value for these from
+      # this file (and none is ever written here) - set the real Client ID / Client Secret once in the Render dashboard's
+      # Environment tab for this service. Leaving them unset is fine: the satellite layer then just reports itself as
+      # unavailable (pipeline/satellite.py's status()) rather than failing.
+      - key: COPERNICUS_CLIENT_ID
+        sync: false
+      - key: COPERNICUS_CLIENT_SECRET
+        sync: false

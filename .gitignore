@@ -10,6 +10,24 @@ frontend/dist/
 *.env
 *.tif
 *.ovr
+*.pkl
+
 san_mateo_rf_model.pkl
 soil_encoder.pkl
 .pytest_cache/
+
+data/processed/scores/
+data/processed/plans/
+data/processed/kits/
+data/processed/cache/
+data/field/
+
+# downloaded external rasters (ESA WorldCover window, see docs/DATA_SOURCES.md)
+data/external/
+
+# LGU documents (CLUP, LCCAP, DRRM plan) and the soil map renders, see docs/DATA_SOURCES.md
+data/external/lgu/
+
+# round 19: the trained Random Forest file (never committed)
+data/processed/models/
+data/processed/packs/
