@@ -67,3 +67,9 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 - Alive/dead counts remain **Not recorded** until there is at least one checked block. The report also shows **Not recorded** for a missing plan ID.
 - Three focused automated regression cases were added covering zero checked blocks, actual observed counts, and absent plan identifiers. These additions require a fresh CI/local test run before being claimed as passed.
 - All changes remain on the review branch; integrated `deploy-sandbox` and manuscript are unchanged.
+
+### Focused regression execution — 10 December 2026
+
+- Reproduced the current `planReport.js` module and its six `planReport.test.mjs` scenarios in an isolated Node.js 22 environment (the local test copy uses the `.mjs` extension for module loading). All **6 passed, 0 failed**.
+- Scope is limited to report formatting, monitoring status, null handling, and CSV serialization. It does **not** revalidate the complete 132-test frontend suite, Python backend suites, production build, or live browser UI after the final three commits.
+- Review branch is still isolated from `deploy-sandbox`; no merge or deployment was performed.
