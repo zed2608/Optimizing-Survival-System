@@ -57,3 +57,11 @@ The read-only reconstruction check **matched both frozen raw-file SHA-256 hashes
 Thus the different `51d87d5d7c67` composite SHA from clean Git checkouts is explained by automatic LF normalization, **not a demonstrated content change**. The original release's combined hash `34964a09fe44` remains the frozen reference.
 
 `scripts/restore_frozen_csv_ci.py` now offers an **ephemeral CI-only**, SHA-verified restoration of original CRLF record boundaries on the runner's working copies. The script refuses to run outside GitHub Actions, aborts without writing if either reconstructed file fails the exact frozen hash, and backs up the normalized originals outside the checkout. No commit contains replacement raw files, and the frozen dataset/research scores are not edited. The CI job verifies the hashes again after restoration. **Passing source-hash checks does not imply that the ignored score database or model artifacts are present, nor that the full backend suite passed.**
+
+## Latest verified whole-backend CI snapshot — 10 December 2026
+
+GitHub Actions run `48467925299`, after installing the frontend packages in the separate backend runner, returned **437 passed, 7 failed, 49 errors, 543 skipped**. This is an improvement from 435/9/49/543; both previously failing Python-launched Node test wrappers now pass. Full frontend regression, production build and lint also passed in that run.
+
+The seven remaining failures are concentrated in generated score/soil/pH integration artifacts, hard-mode pair table, and a stale generated `docs/FIELD_PACK_FILIPINO_REVIEW.md`. The 49 errors overwhelmingly report missing `data/processed/scores/site_scores.csv` from the clean GitHub checkout. This is still a **failed whole-backend suite**; do not treat the number of passing tests as overall system completion.
+
+Next safe tasks: regenerate the Filipino review document from `fieldpack/strings.js` and inspect the diff; then prepare a versioned, reproducible derived-data build or authorized test fixture strategy for the ignored score artifacts. Do not commit private field records, change frozen research values, or blanket-skip failures.
