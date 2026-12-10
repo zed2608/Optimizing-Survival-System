@@ -32,3 +32,9 @@ The Random Forest is trained to reproduce **expert-rule suitability scores**, no
 ## Integration gate
 
 Do **not** merge into `deploy-sandbox` or deploy on CI-only evidence. Require passing relevant tests with controlled inputs, desktop/mobile visual checks, permissions review, and group/adviser signoff first.
+
+## Read-only automated preflight (added in the review branch)
+
+`python scripts/ci_data_preflight.py` now checks existence of the critical generated score table, hard-mode pair table, local SQLite database and dataset release manifest, then recomputes the combined SHA-12 from the two raw species CSV inputs. It **does not** write files, resolve any discrepancy automatically, manufacture missing observations, or convert absent data to passed tests. It runs before the backend suite in the GitHub workflow; a diagnostic preflight succeeding does not mean backend tests succeed.
+
+In the frozen `v1.0-review` release, the recorded combined hash is `34964a09fe44`. Earlier full CI identified a computed `51d87d5d7c67`; investigate the raw input provenance and differences rather than updating the recorded release to match without validation. Full CI must remain marked failing until required inputs and substantive failures are resolved.
