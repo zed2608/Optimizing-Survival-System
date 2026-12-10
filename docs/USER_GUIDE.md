@@ -24,7 +24,7 @@ This is the LGU San Mateo badge. The tool was made to help MENRO decide which tr
 
 **2. Four pages**
 
-Active Studio is the map where you plan. The cloud shows the Weather for the week. The clipboard lists your saved plans (Campaign Logs). The bars count what exists (System Analytics).
+Plan & Map is the map where you plan. The cloud shows the Weather for the week. The clipboard lists your saved plans (Campaign Logs). The bars count what exists (System Analytics).
 
 *Watch for:* A tour always explains the page you are on.
 
@@ -64,7 +64,7 @@ Green means the planning service answers. If it says offline, check your connect
 
 This public demo uses provisional data that the agriculturist has not signed off. What you enter here is reset regularly.
 
-### Studio: the control panel
+### Plan & Map: the control panel
 
 Goal, purpose, dates, species or area, plan.
 
@@ -76,153 +76,71 @@ You work from top to bottom: goal, purpose, planting window, species or area, pl
 
 **2. Show hints**
 
-Turn this on to see a small ? next to the main controls. Each ? explains that control in a sentence.
+Turn this on to see a small ? next to the main controls. Each ? explains that control in a sentence, so this short tour does not have to: turn it on if you want more detail as you go.
 
-**3. Step 1: Goal**
-
-Choose what you want to know. This is the first question of the system.
-
-**4. Two ways in**
+**3. Two ways in**
 
 “I have species” shows where the species you pick can grow. “I have an area” ranks the best species for an area you choose.
 
-**5. Step 2: Planting purpose**
-
-The purpose changes which species rank best.
-
-**6. Three purposes**
+**4. Three purposes**
 
 Urban greening: shade and low root-damage risk. Tree planting: conservation and livelihood. Watershed: holding soil on slopes and by waterways.
 
 #### Planting window
 
-**7. Step 3: Planting window**
+**5. Start and end**
 
-Your start and end dates. They never remove a species and never change a score: they only add a label (In season, Outside best months) and the order.
+Your planting window. It never removes a species and never changes a score: it only adds a label (In season, Outside best months) and the order. Up to 366 days, and the start cannot be in the past.
 
-**8. Start and end**
+**6. The month strip**
 
-Pick the first and last day you could plant. Up to 366 days, and the start cannot be in the past.
-
-**9. The month strip**
-
-Twelve month abbreviations, January to December. A ring marks the months your dates touch. Species list their own best months, so you can compare.
-
-**10. Jump to the next season**
-
-Sets the dates to the 60 days with the most species in their best months. Most species are in season from May to September.
+Twelve month abbreviations, January to December. A ring marks the months your dates touch. Species list their own best months, so you can compare. “Jump to the next season” near here sets the dates to the 60 days with the most species in their best months.
 
 #### Species (I have species)
 
-**11. Step 4: Species**
+**7. The species list**
 
-With “I have species” this step has four small steps: choose species, where to look, mark on the map, create the plan.
+Search or filter by trait, then tick the species you want (one, or several that grow well together). The “i” opens its card. The badge says if it is in season, partly, or outside its best months for your dates.
 
-**12. The four small steps**
+**8. Where, then mark on the map**
 
-The numbers show where you are. A finished step shows a tick and your choice; tap it to go back.
-
-**13. One species or several**
-
-Choose one species, or several that grow well together. For several, the system suggests companions of your main species.
-
-**14. Find a species**
-
-Type part of a common or scientific name. The funnel next to it opens the filters.
-
-**15. Filter by trait**
-
-Narrow the list by a trait such as fruit-bearing, timber or ornamental, or to species the LGU nursery has. The traits are provisional.
-
-**16. The species list**
-
-Tick the species you want. The “i” opens its card. The badge says if it is in season, partly, or outside its best months for your dates.
-
-**17. Where to look**
-
-Look in the whole municipality, or only one barangay or one zone.
-
-**18. Mark on the map**
-
-Click corners on the map to draw the area where you want to plant, then finish it. Or use one point. The best places inside it are listed on the right.
-
-**19. Create the plan**
-
-The last small step lists your choices and takes you to Step 5, the plan.
+Narrow where to look (the whole municipality, a barangay or a zone), then click corners on the map to draw the area, or use one point. The best places inside it are listed on the right; the last small step then takes you to Step 5, the plan.
 
 #### Area (I have an area)
 
-**20. Step 4: Area**
+**9. Three ways to choose**
 
-With “I have an area” you choose the area and the system ranks the species for it.
+With “I have an area”, click a point, pick a barangay or zone from a list, or draw a shape on the map; the system ranks the best species for it.
 
-**21. Three ways to choose**
+**10. Draw an area**
 
-Click a point, pick a barangay or zone from a list, or draw a shape on the map.
-
-**22. Draw an area**
-
-Click corners on the map. Finish area closes the shape and locks it. Undo removes the last corner. Start again clears it.
-
-**23. What the area holds**
-
-This example area has been chosen for you. The summary counts its squares. A square is COUNTED when its centre is inside, or at least half of it is covered; a square only touched is listed apart.
-
-*Watch for:* The dashed grey line on the map marks squares that were only touched.
+Click corners on the map. Finish area closes the shape and locks it; Undo removes the last corner; Start again clears it. The summary then counts its squares: COUNTED when a square’s centre is inside, or at least half is covered; a square only touched is listed apart.
 
 #### Plan
 
-**24. Step 5: Plan**
+**11. Step 5: Plan**
 
-Turn your choices into a planting plan: how many trees, in which blocks. A block is one 100 m grid square planted at the species spacing.
+Turn your choices into a plan: a campaign name, an optional assigned unit, and how many trees in total (1 to 2000, or a number per species if you chose your own). A block is one 100 m grid square planted at the species spacing.
 
-**25. Campaign name**
+**12. Create plan**
 
-The name of the planting event, saved with the plan.
-
-**26. Assigned unit**
-
-The team that will do the planting. Optional.
-
-**27. Number of trees**
-
-How many trees in total, 1 to 2000. Or give each species its own number if you chose your own species.
-
-**28. What the plan will use**
-
-The area, the dates and the species, and how many suitable squares are available.
-
-**29. Create plan**
-
-This button saves the plan on the server. The tour only shows it: it will not press it.
+This button saves the plan on the server, after showing what it will use: the area, the dates, the species, and how many suitable squares are available. The tour only shows it: it will not press it.
 
 *Watch for:* After a plan is made, Make another plan starts again and the plan stays saved in Campaign Logs.
 
 #### The More list
 
-**30. More**
+**13. More**
 
-Known limits, data credits, the dataset version and the field checks live here.
+Data credits, the dataset version and the field checks live here, next to Known limits below.
 
-**31. Known limits**
+**14. Known limits**
 
 What the system does not know or does not do, in plain words. Read this before you trust a result.
 
 *Watch for:* Distance to creeks and rivers is used as a soft wetness factor (50 metres), but MENRO has not answered the waterways question, so this layer is not checked.
 
-**32. Data credits**
-
-Where each kind of data comes from, with its licence.
-
-**33. Dataset version**
-
-The version of the species data. It is a review release: the agriculturist has not signed it off.
-
-**34. Field checks**
-
-What the field team saw on the ground: counts, a download of all checks, and an import of a filled sheet.
-
-### Studio: the map
+### Plan & Map: the map
 
 Search, zoom, my location, layers, legend, colours, right-click.
 
@@ -296,7 +214,7 @@ A menu opens for the square you pressed: where it is, its zone, the species here
 
 *Watch for:* The tour only shows the menu. It never presses a field-check button.
 
-### Studio: the point panel
+### Plan & Map: the point panel
 
 What a clicked square tells you (uses the Example point).
 
@@ -380,7 +298,7 @@ Species that grow well beside this one, with the reason in one line. A partner n
 
 Short advice for this species, for example about watering, shade or grafted stock. It is advice only, still to be confirmed by the agriculturist.
 
-### Studio: a saved plan
+### Plan & Map: a saved plan
 
 The plan panel: Plan, Field kit, Progress, Survival and Report (opens your latest saved plan).
 
@@ -500,11 +418,11 @@ The name, unit, dates and status chip, the plan id, whether a field kit was buil
 
 **6. Open on map**
 
-Opens the plan in Active Studio, with its blocks on the map. Progress and top-up counts what the field team has planted.
+Opens the plan in Plan & Map, with its blocks on the map. Progress and top-up counts what the field team has planted.
 
-**7. Go to Active Studio**
+**7. Go to Plan & Map**
 
-With no plans yet, this button takes you to the studio to make the first one.
+With no plans yet, this button takes you to Plan & Map to make the first one.
 
 ### System Analytics
 
