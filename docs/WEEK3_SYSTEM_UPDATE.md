@@ -60,3 +60,10 @@ Block scenarios had 0 → 0 recorded cluster counts; all six spatial scenarios h
 ### Reproduction before checking
 
 Open a saved campaign under Campaign Logs → open its plan → Report, then Download report (CSV). For a campaign with no confirmed planting, the report must show zero confirmed trees in blocks mode and unavailable survival observations. For points mode, confirmed-planted counts are unavailable. Do not enter demo observations into the live system.
+
+### Additional report accuracy fix — 10 December 2026
+
+- A campaign with zero checked blocks now explicitly reports **No field observations recorded for confirmed blocks**, rather than suggesting field observations exist because an empty monitoring summary object was returned.
+- Alive/dead counts remain **Not recorded** until there is at least one checked block. The report also shows **Not recorded** for a missing plan ID.
+- Three focused automated regression cases were added covering zero checked blocks, actual observed counts, and absent plan identifiers. These additions require a fresh CI/local test run before being claimed as passed.
+- All changes remain on the review branch; integrated `deploy-sandbox` and manuscript are unchanged.
