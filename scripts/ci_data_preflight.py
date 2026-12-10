@@ -40,7 +40,7 @@ def with_windows_record_endings(raw):
                 continue
             quoted = not quoted
         if b == 10 and not quoted and (i == 0 or raw[i - 1] != 13):
-            result.extend(b"\\r\\n")
+            result.extend(bytes((13, 10)))
             changes += 1
         else:
             result.append(b)
@@ -50,7 +50,6 @@ def with_windows_record_endings(raw):
 
 def check_release_line_endings(first, second, release):
     """Compare original and lossless record-ending reconstructions with frozen hashes."""
-    from re import search
     text = release.read_text(encoding="utf-8")
     recorded = re.findall(r"sha256: ([0-9a-f]{64})", text)
     if len(recorded) < 2:
