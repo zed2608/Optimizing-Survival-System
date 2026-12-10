@@ -21,3 +21,19 @@ test('CSV quotes commas and blocks spreadsheet formula injection', () => {
   assert.ok(csv.includes('"Responsible unit","A, B"'))
   assert.ok(csv.includes('"Trees requested","50"'))
 })
+
+test('zero checked blocks are not described as available field observations', () => {
+  const report = { ...base, survival: { summary: { points_checked: 0, points_not_yet_checked: 3, trees_alive_latest: 0, trees_dead_latest: 0 } } }
+  assert.equal(row(report, 'Monitoring status'), 'No field observations recorded for confirmed blocks')
+  assert.equal(row(report, 'Trees alive (latest recorded checks)'), 'Not recorded')
+  assert.equal(row(report, 'Trees dead (latest recorded checks)'), 'Not recorded')
+})
+test('positive checked block count distinguishes actual observation from absent checks', () => {
+  const report = { ...base, survival: { summary: { points_checked: 1, trees_alive_latest: 8, trees_dead_latest: 2 } } }
+  assert.equal(row(report, 'Monitoring status'), 'Field observations recorded for confirmed blocks')
+  assert.equal(row(report, 'Trees alive (latest recorded checks)'), '8')
+  assert.equal(row(report, 'Trees dead (latest recorded checks)'), '2')
+})
+test('missing plan ID is represented as unrecorded instead of an empty UI cell', () => {
+  assert.equal(row({ ...base, plan_id: null }, 'Plan ID'), 'Not recorded')
+})
