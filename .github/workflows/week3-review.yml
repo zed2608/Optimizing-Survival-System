@@ -58,6 +58,9 @@ jobs:
       - name: User-guide generation drift (diagnostic)
         run: |
           node scripts/build_user_guide.mjs
-          git diff -- docs/USER_GUIDE.md | head -200
+          echo 'GUIDE_BASE64_BEGIN'
+          base64 -w0 docs/USER_GUIDE.md
+          echo
+          echo 'GUIDE_BASE64_END'
       - name: Backend tests
         run: python -m pytest tests -q
