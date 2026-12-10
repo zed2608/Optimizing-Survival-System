@@ -86,3 +86,10 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 
 - Reproduced the review-branch `planReport.js` logic and all nine `planReport.test.mjs` test scenarios in an isolated local Node environment. Result: **9 passed, 0 failed**.
 - This focused check is not a full repository checkout, CI pipeline, frontend production build, API integration test, or live browser verification; these remain pending for the latest branch tip.
+
+### CI verification and reproducibility findings — 10 December 2026
+
+- Added GitHub Actions workflow `.github/workflows/week3-review.yml` and corrected five React Fast Refresh lint errors by isolating survival labels in `frontend/src/new/survivalLabels.js` (used by `SurvivalPanel.jsx` and `PlantingHistoryCard.jsx`). Follow-up frontend CI passed **nine focused report tests**, **production build**, and **ESLint on src/new**.
+- Expanded CI to run all `frontend/src/new/*.test.mjs` files. Latest frontend run passed **112 Node tests (0 failed)**, as well as nine focused tests, production build and lint. The two Node runs overlap; do not add their counts together.
+- First full backend CI run: **428 passed, 16 failed, 49 errors, 543 skipped**. The major reproducibility blocker is missing ignored/generated `data/processed/scores/site_scores.csv` and related database/model/pair artifacts in fresh CI checkout. Additional failures include out-of-date `docs/USER_GUIDE.md` and a mismatch between expected release hash and a freshly reconstructed one. Investigate provenance, not blanket-skip failures or alter expectations to make CI green.
+- Backend remains **not green**. Previous selected 249 backend passes do not establish full regression. Browser/mobile E2E, external imagery, real field validation, adviser/instructor acceptance, and integration/deployment remain pending. `deploy-sandbox` is unchanged.
