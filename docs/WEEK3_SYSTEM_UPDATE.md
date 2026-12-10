@@ -73,3 +73,11 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 - Reproduced the current `planReport.js` module and its six `planReport.test.mjs` scenarios in an isolated Node.js 22 environment (the local test copy uses the `.mjs` extension for module loading). All **6 passed, 0 failed**.
 - Scope is limited to report formatting, monitoring status, null handling, and CSV serialization. It does **not** revalidate the complete 132-test frontend suite, Python backend suites, production build, or live browser UI after the final three commits.
 - Review branch is still isolated from `deploy-sandbox`; no merge or deployment was performed.
+
+### Additional report hardening — 10 December 2026
+
+- Report formatting now tolerates an incomplete campaign-report payload by displaying unavailable fields as **Not recorded** instead of crashing.
+- A threshold rate or pass/fail result is **not presented as evaluated** unless at least one confirmed block has recorded field observations. The provisional policy threshold itself remains visible, without being misrepresented as an achieved survival result.
+- Unparseable checked-block counts cannot incorrectly signal completed monitoring.
+- Added three focused regression tests (nine report scenarios in total). These latest three cases have **not yet been executed against the complete GitHub checkout**; no workflow runs or commit status checks are presently recorded for the review branch's recent tip. Full end-to-end verification remains outstanding.
+- No field data, RF model, allocation algorithm, integrated branch, or deployment was changed.
