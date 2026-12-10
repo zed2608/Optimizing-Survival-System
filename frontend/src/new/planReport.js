@@ -3,17 +3,18 @@ const display = (value) => value == null || value === '' ? 'Not recorded' : Stri
 const list = (value) => Array.isArray(value) && value.length ? value.join('; ') : 'Not recorded'
 
 export function reportRows(report) {
-  const w = report.what_when_where
+  const w = report?.what_when_where ?? {}
   const c = w.campaign ?? {}
-  const s = report.survival?.summary
-  const t = report.survival?.threshold
-  const cut = report.aging?.cut_and_replace
+  const s = report?.survival?.summary
+  const t = report?.survival?.threshold
+  const cut = report?.aging?.cut_and_replace
   const checked = Number(s?.points_checked ?? 0)
-  const monitoringStatus = checked > 0
+  const hasObservations = Number.isFinite(checked) && checked > 0
+  const monitoringStatus = hasObservations
     ? 'Field observations recorded for confirmed blocks'
-    : report.survival?.reason ?? 'No field observations recorded for confirmed blocks'
+    : report?.survival?.reason ?? 'No field observations recorded for confirmed blocks'
   return [
-    ['Campaign', 'Plan ID', display(report.plan_id)],
+    ['Campaign', 'Plan ID', display(report?.plan_id)],
     ['Campaign', 'Name', display(c.name)],
     ['Campaign', 'Responsible unit', display(c.unit)],
     ['Campaign', 'Planting start (planned)', display(c.start)],
@@ -28,18 +29,18 @@ export function reportRows(report) {
     ['Survival', 'Monitoring status', monitoringStatus],
     ['Survival', 'Confirmed blocks checked', display(s?.points_checked)],
     ['Survival', 'Confirmed blocks not yet checked', display(s?.points_not_yet_checked)],
-    ['Survival', 'Trees alive (latest recorded checks)', display(checked > 0 ? s.trees_alive_latest : null)],
-    ['Survival', 'Trees dead (latest recorded checks)', display(checked > 0 ? s.trees_dead_latest : null)],
+    ['Survival', 'Trees alive (latest recorded checks)', display(hasObservations ? s.trees_alive_latest : null)],
+    ['Survival', 'Trees dead (latest recorded checks)', display(hasObservations ? s.trees_dead_latest : null)],
     ['Survival', 'Provisional threshold (%)', display(t?.threshold_pct)],
-    ['Survival', 'Measured rate at threshold round (%)', display(t?.measured_pct)],
-    ['Survival', 'Threshold evaluation', t?.met == null ? 'Not evaluated' : t.met ? 'Met for checked blocks' : 'Below threshold for checked blocks'],
-    ['Survival', 'Threshold coverage', t?.note ?? 'No confirmed monitoring data'],
+    ['Survival', 'Measured rate at threshold round (%)', display(hasObservations ? t?.measured_pct : null)],
+    ['Survival', 'Threshold evaluation', !hasObservations || t?.met == null ? 'Not evaluated' : t.met ? 'Met for checked blocks' : 'Below threshold for checked blocks'],
+    ['Survival', 'Threshold coverage', hasObservations ? (t?.note ?? 'Coverage not recorded') : 'No confirmed monitoring data'],
     ['Survival', 'Threshold basis', t?.basis ?? 'Not recorded'],
     ['Survival', 'Replacement events', display(s?.replacement_events)],
     ['Long-term', 'Recorded trees cut', display(cut?.trees_cut_total)],
     ['Long-term', 'Required replacement seedlings', display(cut?.replacement_seedlings_required_total)],
-    ['Long-term', 'Monitoring note', display(report.aging?.note)],
-    ['Report', 'Generated at (UTC)', display(report.generated_at)],
+    ['Long-term', 'Monitoring note', display(report?.aging?.note)],
+    ['Report', 'Generated at (UTC)', display(report?.generated_at)],
   ]
 }
 
