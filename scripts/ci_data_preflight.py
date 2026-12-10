@@ -21,6 +21,51 @@ REQUIRED = (
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+
+def with_windows_record_endings(raw):
+    """Reconstruct only CSV record boundaries as CRLF; preserve quoted multiline text.
+
+    This is a forensic hash comparison, not a data migration or an input to scoring.
+    """
+    result = bytearray()
+    quoted = False
+    changes = 0
+    i = 0
+    while i < len(raw):
+        b = raw[i]
+        if b == 34:
+            if quoted and i + 1 < len(raw) and raw[i + 1] == 34:
+                result.extend(b'""')
+                i += 2
+                continue
+            quoted = not quoted
+        if b == 10 and not quoted and (i == 0 or raw[i - 1] != 13):
+            result.extend(b"\\r\\n")
+            changes += 1
+        else:
+            result.append(b)
+        i += 1
+    return bytes(result), changes
+
+
+def check_release_line_endings(first, second, release):
+    """Compare original and lossless record-ending reconstructions with frozen hashes."""
+    from re import search
+    text = release.read_text(encoding="utf-8")
+    recorded = re.findall(r"sha256: ([0-9a-f]{64})", text)
+    if len(recorded) < 2:
+        print("Cannot extract the two frozen raw SHA-256 values; provenance remains unresolved.")
+        return
+    for path, expected in zip((first, second), recorded):
+        original = path.read_bytes()
+        candidate, boundaries = with_windows_record_endings(original)
+        actual = hashlib.sha256(original).hexdigest()
+        candidate_sha = hashlib.sha256(candidate).hexdigest()
+        print(f"{path.name}: actual SHA-256 {actual}; expected {expected}; record boundaries normalized {boundaries}")
+        print(f"  CRLF-record-only reconstruction SHA-256: {candidate_sha}")
+        print(f"  LINE_ENDING_ONLY_MATCH: {candidate_sha == expected}")
+    print("This comparison never writes or replaces any research data.")
+
 def main():
     print("=== Backend reproducibility preflight (read-only) ===")
     print(f"processed directory: {PROCESSED}")
@@ -45,6 +90,7 @@ def main():
                 print("release hash line:", release_match.group(0))
             if first not in text or second not in text:
                 print("WARNING: source/release hash mismatch. Investigate provenance; do not silently rewrite.")
+                check_release_line_endings(sp, sources, release)
     else:
         print("WARNING: raw species input files are missing.")
     if missing:
