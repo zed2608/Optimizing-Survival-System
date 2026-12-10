@@ -1,0 +1,34 @@
+# Week 3 — CI Data and Backend Reproducibility Review
+
+**Date:** 10 December 2026  
+**Branch:** `week3-consultation-revisions`  
+**Status:** Investigation required; do not claim all-backend pass.
+
+## Observed GitHub Actions evidence
+
+The first whole-backend GitHub Actions test run (job from workflow run `48464565233`) finished with **428 passed, 16 failed, 49 errors, 543 skipped**. The checkout did not contain all derived data that the local prototype normally uses. Numerous errors reported `FileNotFoundError` on `data/processed/scores/site_scores.csv` (an ignored generated artifact). Other failures included missing SQLite database files, missing `data/processed/scores/pair_table_hard.csv.gz`, generated manual mismatch, and an expected species dataset release hash (`34964a09fe44`) differing from a computed hash (`51d87d5d7c67`). There were also Node-wrapper test failures requiring inspection.
+
+These are **observations of the GitHub runner environment**. They do not demonstrate that all 16 failures are caused by the same missing artifact, nor that the live integrated prototype is defective. Do not attribute the failures to algorithmic errors without a reproduction using the required data.
+
+## Safe next steps for the system team
+
+1. **Record the exact source dataset release.** Compare raw species file/source list SHA-256 with the frozen documented release. Do not overwrite raw files or revise the expected hash merely to get a passing test.
+2. **Provide the required derived data to the verification environment.** Rebuild with the documented pipeline (`python scripts/rebuild_scores.py`) only when required raw and spatial input files are present; the pipeline may require other untracked or locally supplied artifacts. Preserve version and provenance and use temporary paths/test copies.
+3. **Inspect `data/processed/` requirements.** Make an explicit manifest of ignored score tables, pair tables, model files, spatial rasters and SQLite databases used by tests. Large files and sensitive field records must **not** be committed to Git just to make CI pass.
+4. **Regenerate and compare the user guide.** Run `node scripts/build_user_guide.mjs --check` against the repository. If stale, regenerate in a separate review commit, inspect wording differences and approve before committing.
+5. **Run baseline checks by classification:** frontend Node tests, build/lint; backend tests that use synthetic/temp fixtures; then backend integration tests against an independently prepared versioned dataset. Report skipped/deselected counts explicitly.
+6. **Check platform differences** between Ubuntu CI and the historically documented Python/Node Windows development environment. Avoid silently mutating test assertions to fit a new platform.
+7. **Confirm real field-data privacy and backup** before involving any monitoring database in CI. No real observations should be uploaded to public GitHub Actions artifacts.
+8. **Re-run full checks only after inputs are verified.** Archive reproducible commands, environment versions and complete status in the Week 3 consultation evidence.
+
+## Frontend evidence
+
+At the review-branch GitHub Actions run `48464789540`, the all-module frontend Node run reported **112 passed, 0 failed** (as distinct from the nine focused report tests), and production build and lint passed. The nine focused tests are included among the all-module suite and must not be double-counted.
+
+## Methodological note for Chapter 4
+
+The Random Forest is trained to reproduce **expert-rule suitability scores**, not survival outcomes. High agreement with the rule labels and passing software tests do not validate tree survival. Field-survival data and approved expert ground truth remain outstanding. Accordingly, describe backend CI, experimental model evaluation, and field outcomes as three separate evidence streams.
+
+## Integration gate
+
+Do **not** merge into `deploy-sandbox` or deploy on CI-only evidence. Require passing relevant tests with controlled inputs, desktop/mobile visual checks, permissions review, and group/adviser signoff first.
