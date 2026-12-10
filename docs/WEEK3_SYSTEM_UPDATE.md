@@ -102,3 +102,10 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 - Following that correction and the documentation/runtime improvements, complete backend CI reached **434 passed, 10 failed, 49 errors, 543 skipped** on an earlier run. The missing ignored score files remain the dominant blocker.
 - Replaced the deployment import-scan regex with Python AST import detection, and declared Starlette (directly imported by API) in deployment dependencies. Next backend CI reported **435 passed, 9 failed, 49 errors, 543 skipped**, showing the dependency check was resolved.
 - Added frontend package installation to backend CI for Python-invoked Node regression tests; verification of this newest change must be read from its own GitHub Actions run. Do not claim complete backend pass.
+
+### Additional development pass — Week 3, 10 December 2026
+
+- **Generated Filipino field-pack review synchronized.** Rebuilt `docs/FIELD_PACK_FILIPINO_REVIEW.md` exactly from `fieldpack/strings.js` and made the GitHub Actions backend job check it with `python scripts/export_field_pack_strings.py --check`. No application translations were rewritten.
+- **CI verification:** GitHub Actions run `48468998352` confirmed the generated-review check passes; full frontend Node tests, production build, and dashboard lint pass. The whole-backend suite now reports **438 passed, 6 failed, 49 errors, 543 skipped**, versus the earlier **437 passed, 7 failed, 49 errors, 543 skipped**. The resolved failure was documentation drift, not scientific validation.
+- **Remaining blockers:** six backend failures and 49 errors, principally caused by missing git-ignored generated `data/processed/scores/` artifacts, associated soil/pH integration prerequisites, and hard-slope pair tables. The correct source/rebuild path and version provenance must be established before rerunning as an acceptance test.
+- Do not claim a full-backend pass, real field validation, new tree-survival outcomes, or approved integration. This branch is for review only.
