@@ -3,7 +3,8 @@ import HelpTip from './HelpTip.jsx'
 import { ErrorBox, Loading } from '../v2/components/Status.jsx'
 import { useApi } from '../v2/useApi.js'
 import { formatDay } from './season.js'
-import { LogForm, Schedule, STATUS_WORDS, CAUSE_WORDS, ROUND_WORDS, CUT_ORIGIN_WORDS, CUT_REASON_WORDS } from './SurvivalPanel.jsx'
+import { LogForm, Schedule } from './SurvivalPanel.jsx'
+import { STATUS_WORDS, CAUSE_WORDS, ROUND_WORDS, CUT_ORIGIN_WORDS, CUT_REASON_WORDS } from './survivalLabels.js'
 
 const FIELD_STATUS_WORDS = { verified_plantable: 'Confirmed plantable', not_plantable: 'Marked not plantable', needs_recheck: 'Needs a recheck', planted: 'Planted' }
 
