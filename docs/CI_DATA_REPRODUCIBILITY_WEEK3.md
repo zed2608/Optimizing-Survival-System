@@ -44,3 +44,16 @@ In the frozen `v1.0-review` release, the recorded combined hash is `34964a09fe44
 - **Generated guide drift fixed in the review branch.** Regenerated `docs/USER_GUIDE.md` using the repository's actual `node scripts/build_user_guide.mjs` source. The output contains 104 tour steps and 56 FAQ answers. Replaced the temporary CI diff diagnostic with `node scripts/build_user_guide.mjs --check` so future drift is detected without changing the checkout.
 - **Backend Node runtime pinned.** Some Python tests execute the Node runner as a subprocess. The backend CI job now uses `actions/setup-node@v4` and Node.js 22 to match the successfully verified frontend job; these subprocess tests still need a fresh result before counting as passed.
 - **Provenance discrepancy persists.** Read-only preflight on the completed CI runner found `scores/site_scores.csv` and `scores/pair_table_hard.csv.gz` missing, and the combined current raw hash `51d87d5d7c67` versus the recorded frozen `34964a09fe44`. The raw file content and historical release must be reconciled with verifiable evidence before rebuilding scores. No source file or hash expectation was changed.
+
+## Frozen release hash mismatch resolved as CSV record line endings (verified in CI)
+
+The read-only reconstruction check **matched both frozen raw-file SHA-256 hashes exactly** without modifying a single field or quoted multiline value:
+
+| File | Git-normalized raw SHA-256 | Reconstructed frozen SHA-256 | LF record boundaries changed |
+| --- | --- | --- | ---: |
+| `species_directsource.csv` | `a900e42f58d4c9c33be16d879dbc5cdf106cf4e9e5fd0e105808b00b759f5851` | `13787b81cf3de9503a51defd5d977c7ce683686d41aaeaabe1f0889b86f9d8ec` | 45 |
+| `sources_list.csv` | `0235a2c02acc1ac62c75e683ebc3cd27915b329d2aa0e0dd06eceef5fa716de1` | `88edfb30b9dc92c6020d4991636ce608a252f18f01d7edeb6c59e9dd06210e23` | 46 |
+
+Thus the different `51d87d5d7c67` composite SHA from clean Git checkouts is explained by automatic LF normalization, **not a demonstrated content change**. The original release's combined hash `34964a09fe44` remains the frozen reference.
+
+`scripts/restore_frozen_csv_ci.py` now offers an **ephemeral CI-only**, SHA-verified restoration of original CRLF record boundaries on the runner's working copies. The script refuses to run outside GitHub Actions, aborts without writing if either reconstructed file fails the exact frozen hash, and backs up the normalized originals outside the checkout. No commit contains replacement raw files, and the frozen dataset/research scores are not edited. The CI job verifies the hashes again after restoration. **Passing source-hash checks does not imply that the ignored score database or model artifacts are present, nor that the full backend suite passed.**
