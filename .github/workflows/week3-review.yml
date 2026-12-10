@@ -34,6 +34,8 @@ jobs:
       - run: npm ci
       - name: Campaign reporting regression tests
         run: node --test src/new/planReport.test.mjs
+      - name: Full frontend Node regression suite
+        run: timeout 180s node --test --test-reporter=tap src/new/*.test.mjs
       - name: Production build
         run: npm run build
       - name: Frontend lint (new dashboard)
