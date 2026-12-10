@@ -66,12 +66,7 @@ jobs:
         run: python scripts/ci_data_preflight.py
       - name: User-guide source sync
         run: node scripts/build_user_guide.mjs --check
-      - name: Capture generated Filipino review for synchronization
-        run: |
-          python scripts/export_field_pack_strings.py
-          echo 'FIELD_REVIEW_BASE64_BEGIN'
-          base64 -w0 docs/FIELD_PACK_FILIPINO_REVIEW.md
-          echo
-          echo 'FIELD_REVIEW_BASE64_END'
+      - name: Verify Filipino review matches bilingual source
+        run: python scripts/export_field_pack_strings.py --check
       - name: Backend tests
         run: python -m pytest tests -q
