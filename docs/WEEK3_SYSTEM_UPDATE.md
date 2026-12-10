@@ -81,3 +81,8 @@ Open a saved campaign under Campaign Logs → open its plan → Report, then Dow
 - Unparseable checked-block counts cannot incorrectly signal completed monitoring.
 - Added three focused regression tests (nine report scenarios in total). These latest three cases have **not yet been executed against the complete GitHub checkout**; no workflow runs or commit status checks are presently recorded for the review branch's recent tip. Full end-to-end verification remains outstanding.
 - No field data, RF model, allocation algorithm, integrated branch, or deployment was changed.
+
+### Focused nine-test verification — 10 December 2026
+
+- Reproduced the review-branch `planReport.js` logic and all nine `planReport.test.mjs` test scenarios in an isolated local Node environment. Result: **9 passed, 0 failed**.
+- This focused check is not a full repository checkout, CI pipeline, frontend production build, API integration test, or live browser verification; these remain pending for the latest branch tip.
