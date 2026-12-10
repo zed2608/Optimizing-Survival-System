@@ -58,6 +58,10 @@ jobs:
       - run: python -m pip install -r requirements-day1.txt pytest
       - name: Read-only dataset preflight
         run: python scripts/ci_data_preflight.py
+      - name: Restore exact frozen raw CSV bytes in CI checkout
+        run: python scripts/restore_frozen_csv_ci.py
+      - name: Verify frozen source hashes after restoration
+        run: python scripts/ci_data_preflight.py
       - name: User-guide source sync
         run: node scripts/build_user_guide.mjs --check
       - name: Backend tests
