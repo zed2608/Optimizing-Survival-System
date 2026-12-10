@@ -56,6 +56,8 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-day1.txt pytest
+      - name: Install frontend packages for Python-invoked Node tests
+        run: npm ci --prefix frontend
       - name: Read-only dataset preflight
         run: python scripts/ci_data_preflight.py
       - name: Restore exact frozen raw CSV bytes in CI checkout
