@@ -55,5 +55,9 @@ jobs:
       - run: python -m pip install -r requirements-day1.txt pytest
       - name: Read-only dataset preflight
         run: python scripts/ci_data_preflight.py
+      - name: User-guide generation drift (diagnostic)
+        run: |
+          node scripts/build_user_guide.mjs
+          git diff -- docs/USER_GUIDE.md | head -200
       - name: Backend tests
         run: python -m pytest tests -q
