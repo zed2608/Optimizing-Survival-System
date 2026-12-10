@@ -1,7 +1,7 @@
 """Deployment files (Phase 2): the packed score database equals the local one, the Dockerfile / render.yaml / .dockerignore say what the procedure says,
 the runtime requirements cover every third-party import of the API, and the dashboard can be served from the same address.
 Run from the repo root: python -m pytest tests/test_deploy_files.py"""
-import gzip, hashlib, os, re, sys
+import ast, gzip, hashlib, os, re, sys
 from pathlib import Path
 import pytest
 
@@ -58,8 +58,12 @@ def test_requirements_cover_every_import_of_the_api():
         if f.name in ("compare_models.py", "train_rf.py", "lgu_soil.py", "landcover.py", "score_purposes.py", "make_pair_table.py", "qa_day1.py", "ingest_species.py",
                       "partners.py", "species_extras.py", "palettes_check.py"):
             continue                                                            # offline pipeline steps, not imported by the API
-        for m in re.finditer(r"^\s*(?:import|from)\s+([A-Za-z_][\w]*)", f.read_text(encoding="utf-8"), re.M):
-            wanted.add(m.group(1))
+        tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                wanted.update(alias.name.partition(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                wanted.add(node.module.partition(".")[0])
     wanted -= std | local
     req = read("requirements-deploy.txt").lower()
     names = {re.split(r"[<>=\s#]", ln.strip())[0] for ln in req.splitlines() if ln.strip() and not ln.startswith("#")}
