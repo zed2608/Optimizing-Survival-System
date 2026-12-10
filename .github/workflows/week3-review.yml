@@ -52,6 +52,9 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements-day1.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python -m pip install -r requirements-day1.txt pytest
       - name: Read-only dataset preflight
         run: python scripts/ci_data_preflight.py
