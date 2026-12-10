@@ -19,10 +19,14 @@ export default function MonthStrip({ filled = null, ring = null, size = 'small',
   if (ring !== null) parts.push(`Your dates cover: ${monthsText(ring)}.`)
 
   if (ringOnly) {
-    const selected = ring.map((month) => MONTH_SHORT[month - 1])
+    const startMonth = ring.length ? MONTH_SHORT[ring[0] - 1] : null
+    const endMonth = ring.length ? MONTH_SHORT[ring[ring.length - 1] - 1] : null
+    const selected = startMonth && endMonth
+      ? (startMonth === endMonth ? startMonth : `${startMonth} - ${endMonth}`)
+      : 'No months selected'
     return (
       <span className={`nw-months nw-months-selected nw-months-${size}`} role="img" aria-label={label || parts.join(' ')} data-tour={tourId}>
-        {selected.join(' - ')}
+        {selected}
       </span>
     )
   }
