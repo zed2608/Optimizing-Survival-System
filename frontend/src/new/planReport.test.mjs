@@ -37,3 +37,22 @@ test('positive checked block count distinguishes actual observation from absent 
 test('missing plan ID is represented as unrecorded instead of an empty UI cell', () => {
   assert.equal(row({ ...base, plan_id: null }, 'Plan ID'), 'Not recorded')
 })
+
+test('a stale positive threshold result is suppressed when no blocks were checked', () => {
+  const report = { ...base, survival: { summary: { points_checked: 0 }, threshold: { threshold_pct: 70, measured_pct: 100, met: true, note: 'Stale coverage' } } }
+  assert.equal(row(report, 'Threshold evaluation'), 'Not evaluated')
+  assert.equal(row(report, 'Measured rate at threshold round (%)'), 'Not recorded')
+  assert.equal(row(report, 'Threshold coverage'), 'No confirmed monitoring data')
+  assert.equal(row(report, 'Provisional threshold (%)'), '70')
+})
+test('incomplete campaign report payload is displayed without crashing', () => {
+  const rows = reportRows({ plan_id: 'P2' })
+  assert.ok(rows.some(([, key, value]) => key === 'Plan ID' && value === 'P2'))
+  assert.equal(row({}, 'Trees requested'), 'Not recorded')
+  assert.equal(row({}, 'Threshold evaluation'), 'Not evaluated')
+})
+test('unparseable checked-block count cannot imply field observations', () => {
+  const report = { ...base, survival: { summary: { points_checked: 'unknown', trees_alive_latest: 5 } } }
+  assert.equal(row(report, 'Monitoring status'), 'No field observations recorded for confirmed blocks')
+  assert.equal(row(report, 'Trees alive (latest recorded checks)'), 'Not recorded')
+})
