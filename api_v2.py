@@ -152,7 +152,7 @@ LIMITS = [
     f"not yet confirmed by the agriculturist or MENRO. The {sv.CFG['success_threshold_pct']:.0f}% survival-rate threshold shown on a plan's report, measured at the {sv.CFG['success_threshold_round'].replace('_', ' ')} round, "
     "is DENR's own stated National Greening Program requirement, not a figure measured for this project's species or sites - it is a starting benchmark, pending the agriculturist's confirmation, not a verified standard for San Mateo.",
 ]
-FIELD_LIMITS = LIMITS[-2:]
+FIELD_LIMITS = LIMITS[11:13]
 
 
 UNZONED_NOTE = "Land outside our zoning map; the CLUP 2021-2031 shows it as Forest Reserve (Watershed): coordinate with MENRO and DENR before planting"
@@ -2160,7 +2160,7 @@ def plan_files(d, plan_id):
     root = plans_dir(d)
     csv, js = (root / f"{plan_id}.csv").resolve(), (root / f"{plan_id}_summary.json").resolve()
     if csv.parent != root or js.parent != root or not csv.is_file() or not js.is_file():
-        raise HTTPException(404, f"Plan '{plan_id}' was not found. Check Campaign Logs for the list of saved plans.")
+        raise HTTPException(404, f"Plan '{plan_id}' was not found. GET /plans lists saved plans; use Campaign Logs to open or review an existing plan.")
     return csv, js
 
 
@@ -2678,7 +2678,7 @@ def download_kit(filename: str, d=Depends(D)):
     check_plan_id(plan_id)
     path = kit_zip_path(d, plan_id)
     if path.parent != (d.work / d.cfg["kits_dir"]).resolve() or not path.is_file():
-        raise HTTPException(404, f"No field kit has been built for plan '{plan_id}' yet. Use the 'Build field kit' button on the plan first, then download it.")
+        raise HTTPException(404, f"No field kit has been built for plan '{plan_id}' yet. POST /plans/{plan_id}/field-kit builds it; the 'Build field kit' button also builds it before download.")
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 

@@ -449,7 +449,7 @@
 .an-svg { width: 100%; height: auto; display: block; }
 .an-grid-line, .an-svg .an-grid { stroke: var(--c-line); stroke-width: 1; }
 .an-svg .an-tick { fill: var(--c-muted); font-size: 12px; font-family: var(--font); }
-.an-svg .an-tick-horizontal { font-size: 11px; }
+.an-svg .an-tick-horizontal { font-size: 12px; }
 .an-svg .an-axis { fill: var(--c-text); font-size: 12px; font-weight: 600; font-family: var(--font); }
 .an-svg .an-val { fill: var(--c-text); font-size: 12px; font-family: var(--font); }
 .an-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-xs); }
