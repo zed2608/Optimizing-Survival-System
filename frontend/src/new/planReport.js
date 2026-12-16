@@ -53,3 +53,25 @@ function csvCell(value) {
 export function reportCsv(report) {
   return '\uFEFF' + [['Section', 'Field', 'Value'], ...reportRows(report)].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
 }
+
+// Filters apply only to the disjoint allocation breakdown, not the campaign-wide
+// request or survival threshold. Unknown barangays remain selectable.
+export const barangayLabel = (value) => value ?? 'Barangay not recorded'
+export const barangayKey = (value) => JSON.stringify(value ?? null)
+export function filterAllocations(rows, species = '', barangay = '') {
+  return rows.filter((r) => (!species || String(r.species_id) === species) &&
+    (!barangay || barangayKey(r.barangay) === barangay))
+}
+export function allocationTotals(rows) {
+  return {
+    assigned: rows.reduce((sum, r) => sum + r.trees_assigned, 0),
+    confirmed: rows.length && rows.every((r) => r.trees_confirmed_planted != null)
+      ? rows.reduce((sum, r) => sum + r.trees_confirmed_planted, 0) : null,
+  }
+}
+export function allocationCsv(report, rows) {
+  const headers = ['Plan ID', 'Generated at (UTC)', 'Barangay', 'Species ID', 'Species', 'Trees assigned', 'Trees confirmed planted']
+  const data = rows.map((r) => [report.plan_id, display(report.generated_at), barangayLabel(r.barangay),
+    r.species_id, r.species, r.trees_assigned, display(r.trees_confirmed_planted)])
+  return '\uFEFF' + [headers, ...data].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+}

@@ -158,13 +158,13 @@ Made from `fieldpack/strings.js` by `scripts/export_field_pack_strings.py`; do n
 
 | key | English | Filipino |
 |---|---|---|
-| `planLine` | Plan {plan} Â· check code {code} Â· pack {pack} | Plan {plan} Â· check code {code} Â· pack {pack} |
-| `builtLine` | Built {date} Â· data {tag} ({hash}) Â· draft, not yet signed off by the agriculturist | Ginawa noong {date} Â· data {tag} ({hash}) Â· draft pa lang, hindi pa pirmado ng agriculturist |
+| `planLine` | Plan {plan} · check code {code} · pack {pack} | Plan {plan} · check code {code} · pack {pack} |
+| `builtLine` | Built {date} · data {tag} ({hash}) · draft, not yet signed off by the agriculturist | Ginawa noong {date} · data {tag} ({hash}) · draft pa lang, hindi pa pirmado ng agriculturist |
 | `storageWarn` | This phone does not allow saving in the browser. Your marks last only until you close this page. Save the results file before you leave. | Hindi pinapayagan ng phone ang pag-save sa browser. Mananatili ang marks hanggang isara ninyo ang page. I-save ang results file bago umalis. |
 | `nameLabel` | Your name (goes in the results file) | Pangalan ninyo (isusulat sa results file) |
 | `blocksTitle` | Blocks to plant | Mga block na tataniman |
 | `totalsLine` | {planted} planted, {skipped} skipped, {n} trees in all | {planted} naitanim, {skipped} na-skip, {n} puno lahat |
-| `blockCard` | {n} trees Â· {done} of {n} done | {n} puno Â· {done} sa {n} ang tapos |
+| `blockCard` | {n} trees · {done} of {n} done | {n} puno · {done} sa {n} ang tapos |
 | `resultsTitle` | Results | Results |
 | `resultsHelp` | Save the results file and send it to your team leader (chat or email). The leader opens the dashboard and uses 'Import field checks (CSV)'. | I-save ang results file at ipadala sa team leader (chat o email). Bubuksan ng leader ang dashboard at gagamitin ang 'Import field checks (CSV)'. |
 | `btnDownload` | Save results file (CSV) | I-save ang results file (CSV) |
@@ -207,7 +207,7 @@ Made from `fieldpack/strings.js` by `scripts/export_field_pack_strings.py`; do n
 | `s2Next` | Stake is in | Nailagay na ang stake |
 | `skipGps` | Continue without GPS | Ituloy, walang GPS |
 | `treeName` | Tree {k} | Puno {k} |
-| `tgtLine` | {name} Â· {d} Â· {word} | {name} Â· {d} Â· {word} |
+| `tgtLine` | {name} · {d} · {word} | {name} · {d} · {word} |
 | `tgtNone` | {name} | {name} |
 | `tgtFar` | Far | Malayo |
 | `tgtClose` | Close | Malapit |
@@ -216,7 +216,7 @@ Made from `fieldpack/strings.js` by `scripts/export_field_pack_strings.py`; do n
 | `aboutM` | about {d} m | mga {d} m |
 | `lessThanM` | less than {d} m | wala pang {d} m |
 | `exactM` | {d} m | {d} m |
-| `s1Wait` | Finding where you areâ€¦ | Hinahanap kung nasaan kayoâ€¦ |
+| `s1Wait` | Finding where you are… | Hinahanap kung nasaan kayo… |
 | `dirLine` | Go {dir} | Pumunta sa {dir} |
 | `notSure` | The phone is not sure (about {m} m). Use the tape measure. | Hindi sigurado ang phone (mga {m} m). Gamitin ang tape measure. |
 | `sureUnknown` | The phone is not sure how close it is. Use the tape measure. | Hindi sigurado ang phone kung gaano kalapit. Gamitin ang tape measure. |
@@ -243,8 +243,8 @@ Made from `fieldpack/strings.js` by `scripts/export_field_pack_strings.py`; do n
 | `reason_other` | Other | Iba pa |
 | `blockDone` | All trees marked. Pick another block or save the results. | Lahat ng puno ay may marka na. Pumili ng ibang block. |
 | `s1NoGps` | No GPS. Find START on the map. | Walang GPS. Hanapin ang START sa mapa. |
-| `tgtNoGps` | {name} Â· row {r}, spot {c} | {name} Â· row {r}, spot {c} |
-| `tgtNoGpsSp` | {name} Â· {d} m {dir} of {from} | {name} Â· {d} m {dir} ng {from} |
+| `tgtNoGps` | {name} · row {r}, spot {c} | {name} · row {r}, spot {c} |
+| `tgtNoGpsSp` | {name} · {d} m {dir} of {from} | {name} · {d} m {dir} ng {from} |
 | `s2TextSp` | Stake at START. Tree 1: {d} m {dir}. | Stake sa START. Puno 1: {d} m {dir}. |
 | `s3Sp` | Tree {k}: {d} m {dir} of {from}. Keep {m} m from other trees. | Puno {k}: {d} m {dir} ng {from}. Panatilihin ang {m} m sa ibang puno. |
 | `detPacesSp` | Trees stand at least {s} m apart, about {sp} paces. One pace is about 0.75 m. Use the tape from the tree before. | Hindi bababa sa {s} m ang layo ng mga puno, mga {sp} hakbang. Isang hakbang ay mga 0.75 m. Gamitin ang tape mula sa naunang puno. |
@@ -273,8 +273,8 @@ Made from `fieldpack/strings.js` by `scripts/export_field_pack_strings.py`; do n
 | `dir_W` | west | west |
 | `dir_NW` | north-west | north-west |
 | `cueAhead` | Straight ahead | Diretso lang |
-| `cueLeft` | Turn left {deg}Â° | Lumiko sa kaliwa {deg}Â° |
-| `cueRight` | Turn right {deg}Â° | Lumiko sa kanan {deg}Â° |
+| `cueLeft` | Turn left {deg}° | Lumiko sa kaliwa {deg}° |
+| `cueRight` | Turn right {deg}° | Lumiko sa kanan {deg}° |
 | `cueAround` | Turn around | Umikot kayo |
 | `headingNone` | Which way you face: not known | Saan kayo nakaharap: hindi alam |
 | `headingCompass` | Which way you face: from the phone compass | Saan kayo nakaharap: galing sa compass ng phone |

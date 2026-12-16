@@ -396,6 +396,10 @@ def test_campaign_report_distinguishes_counts_and_requires_observation(client, d
     assert w["trees_requested"] == 300
     assert w["trees_planned"] == sum(i["trees_planned"] for i in j["plan"])
     assert w["trees_confirmed_planted"] == 0
+    groups = report["allocation_breakdown"]
+    assert sum(g["trees_assigned"] for g in groups) == w["trees_planned"]
+    assert all(g["trees_confirmed_planted"] == 0 for g in groups)
+    assert len({(g["species_id"], g["barangay"]) for g in groups}) == len(groups)
     assert report["survival"]["available"] is False
     assert client.get(f"/plans/{pid}/survival").status_code == 400
 
@@ -404,6 +408,11 @@ def test_campaign_report_distinguishes_counts_and_requires_observation(client, d
     assert mark(client, j, 0).status_code == 201
     r = client.get(url).json()
     assert r["what_when_where"]["trees_confirmed_planted"] == planted
+    groups = r["allocation_breakdown"]
+    assert sum(g["trees_confirmed_planted"] for g in groups) == planted
+    group = next(g for g in groups if g["species_id"] == item["species_id"] and
+                 g["barangay"] == api_v2.barangay_display_of(data, item["point_id"]))
+    assert group["trees_confirmed_planted"] == planted
     assert r["survival"]["summary"]["points_checked"] == 0
     assert r["survival"]["threshold"]["measured_pct"] is None
 
@@ -422,4 +431,21 @@ def test_points_report_does_not_assume_confirmed_planting(client):
     assert r["what_when_where"]["trees_requested"] == 20
     assert r["what_when_where"]["trees_planned"] == len(j["plan"])
     assert r["what_when_where"]["trees_confirmed_planted"] is None
+    assert sum(g["trees_assigned"] for g in r["allocation_breakdown"]) == len(j["plan"])
+    assert all(g["trees_confirmed_planted"] is None for g in r["allocation_breakdown"])
     assert r["survival"]["available"] is False
+
+
+def test_allocation_breakdown_retains_unknown_barangays_and_distinct_species(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(api_v2, "barangay_display_of", lambda d, pid: None if pid == 3 else "Maly")
+    plan = pd.DataFrame([
+        {"point_id": 1, "species_id": 1, "species": "Narra", "trees_planned": 5},
+        {"point_id": 2, "species_id": 2, "species": "Molave", "trees_planned": 7},
+        {"point_id": 3, "species_id": 1, "species": "Narra", "trees_planned": 2},
+    ])
+    groups = api_v2.report_allocation_breakdown(SimpleNamespace(), plan, [{"point_id": 1, "trees_planted": 3}], True)
+    assert len(groups) == 3
+    assert sum(g["trees_assigned"] for g in groups) == 14
+    assert sum(g["trees_confirmed_planted"] for g in groups) == 3
+    assert next(g for g in groups if g["barangay"] is None)["trees_assigned"] == 2

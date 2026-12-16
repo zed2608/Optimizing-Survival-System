@@ -1185,3 +1185,13 @@ select.nw-input option, select.nw-input optgroup { background: var(--c-info); co
 .nw-report-fields dt { color: var(--c-muted); font-weight: 600; }
 .nw-report-fields dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .nw-report-fields > div { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Campaign allocation breakdown: mobile-safe filters and a locally scrollable table. */
+.nw-report-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); gap: 10px; align-items: end; }
+.nw-report-filters label { display: grid; gap: 4px; min-width: 0; }
+.nw-report-filters select { width: 100%; min-width: 0; }
+.nw-report-table-scroll { overflow-x: auto; max-width: 100%; margin: 10px 0; }
+.nw-report-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.nw-report-table th, .nw-report-table td { border-bottom: 1px solid var(--c-line); padding: 8px; text-align: left; }
+.nw-report-table th { color: var(--c-muted); }
+.nw-report-table td:nth-child(n+3), .nw-report-table th:nth-child(n+3) { text-align: right; }

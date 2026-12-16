@@ -1,18 +1,19 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { answerPlantingQuestion, ASSISTANT_SCOPE } from './plantingAssistant.js'
 import { apiPost } from '../apiPost.js'
 
-export default function PlantingAssistant({ species, plan, pointId = null, point = null, area = null, purpose = null, rank = null }) {
+export default function PlantingAssistant({ species, plan, pointId = null, point = null, area = null, purpose = null }) {
   const [question, setQuestion] = useState('')
   const [history, setHistory] = useState([])
   const [pending, setPending] = useState(false)
+  const nextEntryId = useRef(0)
   const example = species?.data?.species?.[0]?.common_name
   const examples = [example ? `When can I plant ${example}?` : 'When can I plant Narra?', 'How many species are in the dataset?', 'Summarize my planting plan', 'Summarize the selected point', 'Summarize this area analytics']
   async function ask(value) {
     const clean = value.trim()
     if (!clean || pending) return
     const local = answerPlantingQuestion(clean, species, plan)
-    const entryId = `${Date.now()}-${clean}`
+    const entryId = ++nextEntryId.current
     setPending(true)
     setHistory((previous) => [...previous.slice(-4), { id: entryId, question: clean, ...local }])
     setQuestion('')

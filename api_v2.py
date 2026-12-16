@@ -4179,6 +4179,29 @@ def plan_survival_point(plan_id: str, point_id: int, d=Depends(D)):
             "planted_observed_at": block["observed_at"], "history": events, "schedule": sv.due_schedule(block["observed_at"], sv.rounds_by_label(events))}
 
 
+def report_allocation_breakdown(d, plan, blocks, is_blocks):
+    """Disjoint species/barangay groups; totals reconcile with the saved plan.
+    No field confirmation is assumed for the points layout."""
+    planted_by_point = {b["point_id"]: b["trees_planted"] for b in blocks}
+    groups = {}
+    for row in plan.itertuples(index=False):
+        pid = int(row.point_id)
+        species_id = int(row.species_id)
+        barangay = barangay_display_of(d, pid)
+        key = (species_id, barangay)
+        if key not in groups:
+            groups[key] = {
+                "species_id": species_id, "species": str(getattr(row, "species", species_id)),
+                "barangay": barangay, "trees_assigned": 0,
+                "trees_confirmed_planted": 0 if is_blocks else None,
+            }
+        g = groups[key]
+        g["trees_assigned"] += int(row.trees_planned) if is_blocks else 1
+        if is_blocks:
+            g["trees_confirmed_planted"] += planted_by_point.get(pid, 0)
+    return sorted(groups.values(), key=lambda g: (g["barangay"] or "", g["species"], g["species_id"]))
+
+
 @app.get("/plans/{plan_id}/report")
 def plan_report(plan_id: str, d=Depends(D)):
     """A report for one plan: What, When and Where it planted, its survival status and replacement history, and a forward-looking
@@ -4198,6 +4221,7 @@ def plan_report(plan_id: str, d=Depends(D)):
         "trees_confirmed_planted": sum(b["trees_planted"] for b in blocks) if is_blocks else None,
         "barangays": sorted({barangay_display_of(d, int(pid)) for pid in plan.point_id.astype(int) if barangay_display_of(d, int(pid))}),
     }
+    allocation_breakdown = report_allocation_breakdown(d, plan, blocks, is_blocks)
     survival = None
     try:
         _plan2, _summary2, blocks = survival_plan_context(d, plan_id)
@@ -4221,7 +4245,7 @@ def plan_report(plan_id: str, d=Depends(D)):
         "cut_and_replace": cut, "provisional": True,
     }
     return {"plan_id": plan_id, "what_when_where": what_when_where, "survival": survival,
-            "aging": aging,
+            "aging": aging, "allocation_breakdown": allocation_breakdown,
             "framing": "Planned, confirmed-planted and (where checked) surviving tree counts, by campaign and barangay: the figures an LGU would cite to justify a budget request.",
             "generated_at": sv.iso(sv.now_utc())}
 

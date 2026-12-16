@@ -52,7 +52,9 @@ export default function AnalyticsPanel() {
     setTileView(value)
     try {
       localStorage.setItem('nw_analytics_tile_view', String(value))
-    } catch {}
+    } catch {
+      // Continue with the current view when browser storage is unavailable.
+    }
   }
 
   const viewSwitch = (
