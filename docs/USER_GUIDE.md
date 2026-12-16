@@ -92,37 +92,33 @@ Urban greening: shade and low root-damage risk. Tree planting: conservation and 
 
 Your planting window. It never removes a species and never changes a score: it only adds a label (In season, Outside best months) and the order. Up to 366 days, and the start cannot be in the past.
 
-**6. The month strip**
-
-Twelve month abbreviations, January to December. A ring marks the months your dates touch. Species list their own best months, so you can compare. “Jump to the next season” near here sets the dates to the 60 days with the most species in their best months.
-
 #### Species (I have species)
 
-**7. The species list**
+**6. The species list**
 
 Search or filter by trait, then tick the species you want (one, or several that grow well together). The “i” opens its card. The badge says if it is in season, partly, or outside its best months for your dates.
 
-**8. Where, then mark on the map**
+**7. Where, then mark on the map**
 
 Narrow where to look (the whole municipality, a barangay or a zone), then click corners on the map to draw the area, or use one point. The best places inside it are listed on the right; the last small step then takes you to Step 5, the plan.
 
 #### Area (I have an area)
 
-**9. Three ways to choose**
+**8. Three ways to choose**
 
 With “I have an area”, click a point, pick a barangay or zone from a list, or draw a shape on the map; the system ranks the best species for it.
 
-**10. Draw an area**
+**9. Draw an area**
 
 Click corners on the map. Finish area closes the shape and locks it; Undo removes the last corner; Start again clears it. The summary then counts its squares: COUNTED when a square’s centre is inside, or at least half is covered; a square only touched is listed apart.
 
 #### Plan
 
-**11. Step 5: Plan**
+**10. Step 5: Plan**
 
 Turn your choices into a plan: a campaign name, an optional assigned unit, and how many trees in total (1 to 2000, or a number per species if you chose your own). A block is one 100 m grid square planted at the species spacing.
 
-**12. Create plan**
+**11. Create plan**
 
 This button saves the plan on the server, after showing what it will use: the area, the dates, the species, and how many suitable squares are available. The tour only shows it: it will not press it.
 
@@ -130,11 +126,11 @@ This button saves the plan on the server, after showing what it will use: the ar
 
 #### The More list
 
-**13. More**
+**12. More**
 
 Data credits, the dataset version and the field checks live here, next to Known limits below.
 
-**14. Known limits**
+**13. Known limits**
 
 What the system does not know or does not do, in plain words. Read this before you trust a result.
 
@@ -226,7 +222,7 @@ This panel opens when you click a square. The tour uses a fixed Example point wh
 
 **2. Simple or Detailed**
 
-Simple uses plain words. Detailed shows the numbers, the month strips and where every value comes from.
+Simple uses plain words. Detailed shows the numbers and where every value comes from.
 
 **3. Where this is**
 
@@ -252,7 +248,7 @@ Name (tap it for the species card), the match as Good, Moderate or Poor with its
 
 **8. Details**
 
-Opens the extra lines of this species: the numbers, the month strip, the flags, and why the score is what it is.
+Opens the extra lines of this species: the numbers, the flags, and why the score is what it is.
 
 #### The detailed view
 
@@ -268,33 +264,29 @@ The pH of the soil here comes from SoilGrids, a world map with 250 m pixels. It 
 
 S is site suitability, P is purpose fit, W is the overall score (S times P, and 0 when S is below 0.50). Confidence says how many of the facts behind it are sourced.
 
-**12. The month strip**
-
-Twelve month abbreviations from January to December. Filled months are the best planting months of this species; a ring marks the months of your dates.
-
-**13. Why this score?**
+**12. Why this score?**
 
 Opens the breakdown: each term, its weight and its source.
 
-**14. The Random Forest line**
+**13. The Random Forest line**
 
 The site suitability comes from a Random Forest, a computer model that learned from the expert rules. Hard limits such as zone, elevation and steep slope always apply first. It does not measure real survival.
 
 #### The species card
 
-**15. The species card**
+**14. The species card**
 
 Opens from any species name. It lists what is known about one species, each value with its source link and rank. A missing value says Data Unavailable.
 
-**16. Planting stage and timing**
+**15. Planting stage and timing**
 
-Germination, propagation, depth, method and spacing, and the planting months with a month strip for your dates.
+Germination, propagation, depth, method and spacing, and the recommended planting months.
 
-**17. Works well with**
+**16. Works well with**
 
 Species that grow well beside this one, with the reason in one line. A partner named in the sources says so; the rules are provisional.
 
-**18. Ways to improve survival**
+**17. Ways to improve survival**
 
 Short advice for this species, for example about watering, shade or grafted stock. It is advice only, still to be confirmed by the agriculturist.
 
