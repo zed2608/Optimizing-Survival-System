@@ -1378,6 +1378,7 @@ export default function AppNew() {
           initialFaq={help.helpPage.faq}
           usingRules={usingRules}
           screen={tab}
+          selectedContext={{ pointId, point: spot ? { lat: spot.lat, lon: spot.lon, barangay: pointBarangay } : null, area: diagArea, purpose, rank: rank.status === 'ok' ? rank.data : null }}
           onClose={help.closeHelp}
           onTour={startPageTour}
           onQuickTour={() => {

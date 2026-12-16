@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { answerPlantingQuestion, ASSISTANT_SCOPE } from './plantingAssistant.js'
 import { apiPost } from '../apiPost.js'
 
-export default function PlantingAssistant({ species, plan }) {
+export default function PlantingAssistant({ species, plan, pointId = null, point = null, area = null, purpose = null, rank = null }) {
   const [question, setQuestion] = useState('')
   const [history, setHistory] = useState([])
   const [pending, setPending] = useState(false)
   const example = species?.data?.species?.[0]?.common_name
-  const examples = [example ? `When can I plant ${example}?` : 'When can I plant Narra?', 'How many species are in the dataset?', 'Summarize my planting plan']
+  const examples = [example ? `When can I plant ${example}?` : 'When can I plant Narra?', 'How many species are in the dataset?', 'Summarize my planting plan', 'Summarize the selected point', 'Summarize this area analytics']
   async function ask(value) {
     const clean = value.trim()
     if (!clean || pending) return
@@ -17,7 +17,15 @@ export default function PlantingAssistant({ species, plan }) {
     setHistory((previous) => [...previous.slice(-4), { id: entryId, question: clean, ...local }])
     setQuestion('')
     try {
-      const ai = await apiPost('/assistant/query', { question: clean, plan_id: plan?.plan_id || null })
+      const ai = await apiPost('/assistant/query', {
+        question: clean,
+        plan_id: plan?.plan_id || null,
+        point_id: pointId || null,
+        barangay: point?.barangay || point?.barangay_display || null,
+        purpose: purpose || null,
+        area_kind: area?.kind || null,
+        area_name: area?.name || null,
+      })
       setHistory((previous) => previous.map((entry) => entry.id === entryId ? { ...entry, text: ai.text, source: ai.source, scope: ai.scope, sources: ai.sources } : entry))
     } catch {
       // The verified local lookup remains visible when Gemini is unavailable or out of quota.

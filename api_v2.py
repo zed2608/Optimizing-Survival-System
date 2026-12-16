@@ -1970,12 +1970,11 @@ class AssistantRequest(BaseModel):
     question: str = Field(min_length=1, max_length=250)
     species_id: Optional[int] = Field(default=None, ge=1)
     plan_id: Optional[str] = Field(default=None, max_length=100)
-
-
-class AssistantRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=250)
-    species_id: Optional[int] = Field(default=None, ge=1)
-    plan_id: Optional[str] = Field(default=None, max_length=100)
+    point_id: Optional[int] = Field(default=None, ge=1)
+    barangay: Optional[str] = Field(default=None, max_length=120)
+    purpose: Optional[str] = Field(default=None, max_length=40)
+    area_kind: Optional[str] = Field(default=None, max_length=40)
+    area_name: Optional[str] = Field(default=None, max_length=120)
 
 
 class PlanRequest(BaseModel):
@@ -2535,6 +2534,75 @@ def assistant_species_context(d, req):
     }
 
 
+def assistant_point_context(d, req):
+    if not req.point_id:
+        return None
+    j = d.legal_index.get(req.point_id)
+    if j is None:
+        return None
+    pt = d.all_points.iloc[d.allpt_index.get(req.point_id)]
+    purpose = req.purpose if req.purpose in mt.PURPOSES else None
+    ranked = []
+    if purpose:
+        S_row = d.ctx.S[j]
+        W_row = mt.weights(S_row[None, :], d.ctx.P[purpose])[0]
+        order = np.argsort(-W_row)
+        species_ids = d.ctx.species["species_id"].to_numpy(dtype=float).ravel()
+        common_names = d.ctx.species["common_name"].astype(str).to_numpy().ravel()
+        s_values = np.asarray(S_row, dtype=float).ravel()
+        w_values = np.asarray(W_row, dtype=float).ravel()
+        def scalar(value):
+            a = np.asarray(value).ravel()
+            return a[0] if len(a) else None
+        for k in order[:5]:
+            ranked.append({"species_id": int(scalar(species_ids[k])), "common_name": py(scalar(common_names[k])), "S": round(float(scalar(s_values[k])), 4), "W": round(float(scalar(w_values[k])), 4)})
+    barangay = req.barangay
+    if not barangay and j < len(d.point_barangay):
+        b_idx = int(d.point_barangay[j])
+        if 0 <= b_idx < len(d.barangay_display):
+            barangay = d.barangay_display[b_idx]
+    return {
+        "point_id": int(req.point_id),
+        "barangay": barangay,
+        "zone": py(pt.zone_desc),
+        "zone_condition": py(pt.zone_condition) if "zone_condition" in d.all_points else None,
+        "purpose": purpose,
+        "top_ranked": ranked,
+        "source_ref": f"/rank?purpose={purpose}&point_id={req.point_id}" if purpose else f"/search/point?q={req.point_id}",
+    }
+
+
+def assistant_analytics_context(d, req):
+    if not req.area_kind and not req.area_name and not req.barangay:
+        return None
+    try:
+        summary = analytics_summary(
+            barangay=req.barangay,
+            species_id=req.species_id,
+            date_from=None,
+            date_to=None,
+            d=d,
+        )
+    except Exception:
+        return None
+    if not isinstance(summary, dict):
+        return None
+    suitability = summary.get("suitability") or {}
+    plans = summary.get("plans") or {}
+    field = summary.get("field") or {}
+    return {
+        "scope": "filtered-analytics",
+        "barangay": req.barangay,
+        "area_kind": req.area_kind,
+        "area_name": req.area_name,
+        "top_species": suitability.get("top_species"),
+        "per_barangay": suitability.get("per_barangay"),
+        "plan_counts": plans,
+        "field_counts": field,
+        "source_ref": "/analytics/summary",
+    }
+
+
 def assistant_plan_context(d, plan_id):
     if not plan_id:
         return None
@@ -2575,13 +2643,24 @@ def assistant_query(req: AssistantRequest, d=Depends(D)):
         plan_context = assistant_plan_context(d, req.plan_id)
     except HTTPException:
         plan_context = None
+    point_context = assistant_point_context(d, req)
+    analytics_context = assistant_analytics_context(d, req)
 
     context = {"scope": "local-project-records-only", "species": species_context, "plan": plan_context,
+               "selected_point": point_context, "analytics": analytics_context,
                "rules": ["Do not invent missing values.", "Do not calculate or predict suitability.", "Do not claim actual survival.",
                          "Use only the JSON context.", "If a fact is missing, say it is not recorded."]}
     local_text = "I could not identify a supported question or a species in the loaded records. Use a full species name or summarize a loaded plan."
     sources = [{"kind": "scope", "label": "Assistant scope", "ref": "local-project-records-only"}]
-    if species_context:
+    if point_context:
+        top = point_context.get("top_ranked") or []
+        top_text = ", ".join(f"{x['common_name']} (W {x['W']:.2f})" for x in top[:3])
+        local_text = f"Selected point {point_context['point_id']} is in {point_context['barangay'] or 'a recorded area'}. " + (f"Top recorded matches for {point_context['purpose']}: {top_text}." if top_text else "No suitability ranking is available for the selected purpose.")
+        sources = [{"kind": "api", "label": "Selected point rank", "ref": point_context["source_ref"]}]
+    elif analytics_context:
+        local_text = f"Analytics summary is available for {analytics_context['area_name'] or analytics_context['barangay'] or 'the selected area'}."
+        sources = [{"kind": "api", "label": "Analytics summary", "ref": analytics_context["source_ref"]}]
+    elif species_context:
         local_text = f"{species_context['common_name']} ({species_context['scientific_name'] or 'scientific name not recorded'}). Best planting months: {species_context['planting_months'] or 'not recorded'}. Elevation range: {species_context['elev_min_m']} to {species_context['elev_max_m']} m. Maximum recorded slope: {species_context['max_slope_pct'] or 'not recorded'}%."
         sources = [{"kind": "api", "label": species_context["common_name"], "ref": species_context["source_ref"]}]
     elif plan_context:
@@ -2592,7 +2671,7 @@ def assistant_query(req: AssistantRequest, d=Depends(D)):
     if not status["configured"]:
         return {"provider": "local", "mode": "local-lookup", "text": local_text,
                 "source": "Local verified lookup.",
-                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
                 "sources": sources}
 
     key = str(d.cfg.get("gemini_api_key") or "")
@@ -2614,12 +2693,12 @@ def assistant_query(req: AssistantRequest, d=Depends(D)):
             raise ValueError("empty Gemini response")
         return {"provider": "gemini", "mode": "grounded-ai", "model": model, "text": ai_text,
                 "source": "Gemini paraphrase of verified project records.",
-                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
                 "sources": sources}
     except Exception:
         return {"provider": "local", "mode": "local-fallback", "model": model,
                 "text": local_text, "source": "Gemini unavailable; local verified lookup.",
-                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
                 "sources": sources}
 
 
