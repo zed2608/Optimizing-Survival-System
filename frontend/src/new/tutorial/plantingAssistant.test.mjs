@@ -11,6 +11,9 @@ test('answers from recorded species fields and current window', () => {
   assert.match(result.text, /0–600 m/)
   assert.match(result.text, /Partly in season/)
   assert.match(result.source, /\/species/)
+  assert.equal(result.scope, 'species-records')
+  assert.deepEqual(result.sources, [{ kind: 'api', label: 'Narra', ref: '/species/1' }])
+
 })
 test('scientific name and missing fields', () => {
   assert.match(answer('Tell me about Vitex parviflora', species).text, /Best planting months: not recorded/)
@@ -32,6 +35,10 @@ test('counts block trees rather than block locations', () => {
   assert.match(answer('Summarize my planting plan', species, plan).text, /8 planned tree\(s\) across 2 block/)
   assert.match(answer('How many trees in my plan?', species, { layout_mode: 'blocks', plan: [{ species_id: 1 }] }).text, /complete tree counts/)
   assert.match(answer('How many trees in my plan?', species).text, /No planting plan/)
+  const denied = answer('How many trees in my plan?', species)
+  assert.equal(denied.scope, 'loaded-plan-denied')
+  assert.deepEqual(denied.sources, [{ kind: 'scope', label: 'No plan is loaded', ref: 'no-plan' }])
+
 })
 test('counts individual points without inferring survival', () => {
   const plan = { layout_mode: 'spaced', plan: [{ species_id: 1 }, { species_id: 1 }] }

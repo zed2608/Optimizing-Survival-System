@@ -23,3 +23,9 @@ services:
         sync: false
       - key: COPERNICUS_CLIENT_SECRET
         sync: false
+      # Optional grounded AI assistant. Set GEMINI_API_KEY in the Render dashboard only.
+      # Leaving it unset keeps the local, fact-grounded lookup active and disables Gemini calls.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: "gemini-3.5-flash-lite"

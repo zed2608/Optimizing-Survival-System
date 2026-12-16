@@ -81,6 +81,9 @@ API_CFG = {
     "plans_list_max_limit": 100,
     "plan_id_max_len": 100,                         # plan ids are letters, digits, underscore, hyphen only
     "s_source": None,                                  # S_SOURCE (round 19): None = matching.S_SOURCE ("rf", the default since round 19c; falls back to "rules" with a warning when s_prob is missing) or the environment variable OS_S_SOURCE; "rules" | "rf" (Random Forest probability s_prob in place of S everywhere)
+    "gemini_api_key": os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_API_KEY") or "",
+    "gemini_model": os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
+    "gemini_timeout_seconds": 12,
     "layout_mode": rp.CFG["layout_mode"],           # LAYOUT_MODE: "blocks" (new default: n_saplings = total trees planted in blocks at the species spacing) or "points" (one tree per square, the plan of before)
     "campaign_name_max": 80,                        # same limit as CampaignIn.name; a top-up name "<campaign> (top-up N)" is cut to fit
     "advisory_area_margin_deg": 0.1,                # /advisory/seasonal: the coordinate must be this close (degrees) to the mapped grid
@@ -1963,6 +1966,18 @@ class CampaignIn(BaseModel):
         return v
 
 
+class AssistantRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=250)
+    species_id: Optional[int] = Field(default=None, ge=1)
+    plan_id: Optional[str] = Field(default=None, max_length=100)
+
+
+class AssistantRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=250)
+    species_id: Optional[int] = Field(default=None, ge=1)
+    plan_id: Optional[str] = Field(default=None, max_length=100)
+
+
 class PlanRequest(BaseModel):
     purpose: Purpose
     n_saplings: Optional[int] = Field(None, ge=API_CFG["plan_min_saplings"], le=API_CFG["plan_max_saplings"], description="total trees (the automatic mix), or leave it out and send species_counts")
@@ -2474,6 +2489,138 @@ def plan_family(d, plan_id):
 def load_plan(d, plan_id):
     csv, js = plan_files(d, plan_id)
     return pd.read_csv(csv), json.loads(js.read_text(encoding="utf-8"))
+
+
+def assistant_status(d=None):
+    cfg = d.cfg if d is not None else API_CFG
+    key = str(cfg.get("gemini_api_key") or "")
+    model = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite")
+    return {
+        "provider": "gemini" if key else "local",
+        "configured": bool(key),
+        "model": model if key else None,
+        "mode": "grounded-ai" if key else "local-lookup",
+        "note": "Gemini may paraphrase only retrieved system facts; it does not calculate suitability or survival." if key else
+                "Gemini is not configured. The assistant remains available through its local verified lookup.",
+    }
+
+
+def assistant_species_context(d, req):
+    sp = d.ctx.species
+    matches = []
+    if req.species_id:
+        matches = [r for r in sp.itertuples(index=False) if int(r.species_id) == req.species_id]
+    else:
+        q = re.sub(r"[^a-z0-9]+", " ", str(req.question).lower()).strip()
+        for r in sp.itertuples(index=False):
+            common = re.sub(r"[^a-z0-9]+", " ", str(r.common_name).lower()).strip()
+            scientific = re.sub(r"[^a-z0-9]+", " ", str(r.scientific_name).lower()).strip()
+            if common and (' ' + common + ' ') in (' ' + q + ' '):
+                matches.append(r)
+            elif scientific and (' ' + scientific + ' ') in (' ' + q + ' '):
+                matches.append(r)
+    if len(matches) != 1:
+        return None
+    r = matches[0]
+    sid = int(r.species_id)
+    return {
+        "species_id": sid,
+        "common_name": py(r.common_name),
+        "scientific_name": py(r.scientific_name),
+        "planting_months": py(r.planting_months),
+        "elev_min_m": py(r.elev_min_m),
+        "elev_max_m": py(r.elev_max_m),
+        "max_slope_pct": py(r.max_slope_pct),
+        "source_ref": f"/species/{sid}",
+    }
+
+
+def assistant_plan_context(d, plan_id):
+    if not plan_id:
+        return None
+    plan, summary = load_plan(d, plan_id)
+    blocks = "trees_planned" in plan.columns
+    palette = summary.get("palette") or []
+    if blocks:
+        total = int(pd.to_numeric(plan.get("trees_planned"), errors="coerce").fillna(0).sum())
+        breakdown = plan.assign(_trees=pd.to_numeric(plan["trees_planned"], errors="coerce").fillna(0)).groupby("species", dropna=False)["_trees"].sum()
+    else:
+        total = len(plan)
+        breakdown = plan.groupby("species", dropna=False).size()
+    return {
+        "plan_id": plan_id,
+        "layout_mode": "blocks" if blocks else "points",
+        "purpose": summary.get("purpose"),
+        "total_planned_trees": total,
+        "block_or_point_count": len(plan),
+        "species_breakdown": {str(k): int(v) for k, v in breakdown.items()},
+        "palette": [{"species": p.get("species"), "count": p.get("count"), "share": p.get("share")} for p in palette],
+        "source_ref": f"/plans/{plan_id}",
+    }
+
+
+@app.get("/assistant/status")
+def assistant_status_endpoint(d=Depends(D)):
+    return assistant_status(d)
+
+
+@app.post("/assistant/query")
+def assistant_query(req: AssistantRequest, d=Depends(D)):
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(422, "Enter a question for the planting assistant.")
+
+    species_context = assistant_species_context(d, req)
+    try:
+        plan_context = assistant_plan_context(d, req.plan_id)
+    except HTTPException:
+        plan_context = None
+
+    context = {"scope": "local-project-records-only", "species": species_context, "plan": plan_context,
+               "rules": ["Do not invent missing values.", "Do not calculate or predict suitability.", "Do not claim actual survival.",
+                         "Use only the JSON context.", "If a fact is missing, say it is not recorded."]}
+    local_text = "I could not identify a supported question or a species in the loaded records. Use a full species name or summarize a loaded plan."
+    sources = [{"kind": "scope", "label": "Assistant scope", "ref": "local-project-records-only"}]
+    if species_context:
+        local_text = f"{species_context['common_name']} ({species_context['scientific_name'] or 'scientific name not recorded'}). Best planting months: {species_context['planting_months'] or 'not recorded'}. Elevation range: {species_context['elev_min_m']} to {species_context['elev_max_m']} m. Maximum recorded slope: {species_context['max_slope_pct'] or 'not recorded'}%."
+        sources = [{"kind": "api", "label": species_context["common_name"], "ref": species_context["source_ref"]}]
+    elif plan_context:
+        local_text = f"The loaded plan contains {plan_context['total_planned_trees']} planned trees across {plan_context['block_or_point_count']} {plan_context['layout_mode']} entries."
+        sources = [{"kind": "plan", "label": "Currently loaded planting plan", "ref": plan_context["source_ref"]}]
+
+    status = assistant_status(d)
+    if not status["configured"]:
+        return {"provider": "local", "mode": "local-lookup", "text": local_text,
+                "source": "Local verified lookup.",
+                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
+
+    key = str(d.cfg.get("gemini_api_key") or "")
+    model = str(d.cfg.get("gemini_model") or "gemini-3.5-flash-lite")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model, safe='-_.')}:generateContent?key={urllib.parse.quote(key, safe='')}"
+    prompt = ("Answer as the San Mateo urban-greening planting assistant. "
+              "Use only VerifiedContext. Do not invent values, calculate suitability, or claim field survival. "
+              "Keep the answer under 180 words and name missing facts as not recorded. "
+              f"Question: {question}\nVerifiedContext: {json.dumps(context, ensure_ascii=False)}")
+    payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+               "generationConfig": {"temperature": 0.1, "maxOutputTokens": 350}}
+    try:
+        request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(request, timeout=float(d.cfg.get("gemini_timeout_seconds") or 12)) as response:
+            body = json.loads(response.read().decode("utf-8"))
+        parts = (((body.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+        ai_text = " ".join(str(p.get("text") or "").strip() for p in parts if p.get("text")).strip()
+        if not ai_text:
+            raise ValueError("empty Gemini response")
+        return {"provider": "gemini", "mode": "grounded-ai", "model": model, "text": ai_text,
+                "source": "Gemini paraphrase of verified project records.",
+                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
+    except Exception:
+        return {"provider": "local", "mode": "local-fallback", "model": model,
+                "text": local_text, "source": "Gemini unavailable; local verified lookup.",
+                "scope": "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
 
 
 def block_progress(d, plan_id, plan):
