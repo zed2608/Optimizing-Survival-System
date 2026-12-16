@@ -6,7 +6,6 @@ import { ErrorBox, Loading } from '../v2/components/Status.jsx'
 import FlagBadges from '../v2/components/FlagBadges.jsx'
 import SourceLink from '../v2/components/SourceLink.jsx'
 import { useApi } from '../v2/useApi.js'
-import MonthStrip from './MonthStrip.jsx'
 import AdviceSection from './AdviceSection.jsx'
 import PartnersSection from './PartnersSection.jsx'
 import ProvisionalTag from './ProvisionalTag.jsx'
@@ -265,7 +264,6 @@ export default function SpeciesCard({ speciesId, window: win, onClose, onFindAre
                 large
                 extra={
                   <div className="nw-card-season">
-                    <MonthStrip filled={months ?? []} ring={d.season?.window_months ?? null} size="large" />
                     <SeasonBadge season={d.season} strip={false} />
                   </div>
                 }
