@@ -6,8 +6,17 @@ import { PALETTE } from './charts/palette.js'
 import CountUp from './ui/CountUp.jsx'
 import { EmptyState, Skeleton } from './ui/ui.jsx'
 import { tr, useLang } from './i18n.js'
+import Icon from './Icon.jsx'
 
 const nf = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : '—')
+
+function readTileView() {
+  try {
+    return localStorage.getItem('nw_analytics_tile_view') === 'true'
+  } catch {
+    return false
+  }
+}
 
 function Kpi({ label, value, sub }) {
   return (
@@ -25,6 +34,7 @@ export default function AnalyticsPanel() {
   const lang = useLang()
   const t = (k, p) => tr(k, p, lang)
   const [f, setF] = useState({ barangay: '', species: '', from: '', to: '' })
+  const [tileView, setTileView] = useState(readTileView)
   const qs = useMemo(() => {
     const q = new URLSearchParams()
     if (f.barangay) q.set('barangay', f.barangay)
@@ -38,6 +48,27 @@ export default function AnalyticsPanel() {
   const species = sp.status === 'ok' ? sp.data.species : []
   const set = (k) => (e) => setF((o) => ({ ...o, [k]: e.target.value }))
   const dateBad = f.from && f.to && f.to < f.from
+  const changeTileView = (value) => {
+    setTileView(value)
+    try {
+      localStorage.setItem('nw_analytics_tile_view', String(value))
+    } catch {}
+  }
+
+  const viewSwitch = (
+    <div className="an-view-toolbar" data-role="analytics-view-switch">
+      <div className="nw-seg" role="group" aria-label={t('an.viewMode')}>
+        <button type="button" className={`nw-segbtn${tileView ? '' : ' is-active'}`} aria-pressed={!tileView} onClick={() => changeTileView(false)}>
+          <Icon name="bars" size={15} />
+          <span>{t('an.viewList')}</span>
+        </button>
+        <button type="button" className={`nw-segbtn${tileView ? ' is-active' : ''}`} aria-pressed={tileView} onClick={() => changeTileView(true)}>
+          <Icon name="grid" size={15} />
+          <span>{t('an.viewTiles')}</span>
+        </button>
+      </div>
+    </div>
+  )
 
   const filters = (
     <section className="cy-card an-filters" aria-label={t('an.filters')} data-tour="an-filters">
@@ -84,7 +115,8 @@ export default function AnalyticsPanel() {
 
   if (api.status === 'loading' || api.status === 'idle') {
     return (
-      <div className="an-root">
+      <div className={`an-root${tileView ? ' an-tiles' : ''}`}>
+        {viewSwitch}
         {filters}
         <div className="an-kpis" aria-busy="true" aria-label={t('an.loading')}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -104,7 +136,8 @@ export default function AnalyticsPanel() {
   }
   if (api.status === 'error') {
     return (
-      <div className="an-root">
+      <div className={`an-root${tileView ? ' an-tiles' : ''}`}>
+        {viewSwitch}
         {filters}
         <EmptyState
           tone="error"
@@ -140,7 +173,8 @@ export default function AnalyticsPanel() {
   const colCsv = (extra = []) => [{ key: 'label', label: t('an.col.name') }, { key: 'a', label: t('an.col.value') }, ...extra]
 
   return (
-    <div className="an-root" data-role="analytics">
+    <div className={`an-root${tileView ? ' an-tiles' : ''}`} data-role="analytics">
+      {viewSwitch}
       {filters}
       {/* Round 28 (Karren, item 26): a standard/fixed count that never moves with use (her own example: "45 species is
           the standard") should not sit as a headline KPI tile next to numbers that actually grow as the system is used.
@@ -162,6 +196,7 @@ export default function AnalyticsPanel() {
 
       <div className="an-grid">
         <ChartCard
+          forceOpen={tileView}
           tourId="an-c-suit"
           title={t('an.c.s')}
           note={t('an.c.s.note', { zero: nf(S.zero), th: d.suitability.threshold })}
@@ -173,15 +208,16 @@ export default function AnalyticsPanel() {
           <VBars data={sRows} xLabel={t('an.ax.s')} yLabel={t('an.ax.pairs')} />
         </ChartCard>
 
-        <ChartCard tourId="an-c-brgy" title={t('an.c.brgy')} rows={brgy} columns={[{ key: 'label', label: t('an.barangay') }, { key: 'a', label: t('an.col.suitable') }, { key: 'total', label: t('an.col.total') }]} filename="suitable_squares_by_barangay" summary={t('an.sum.top', { top: top(brgy) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-brgy" title={t('an.c.brgy')} rows={brgy} columns={[{ key: 'label', label: t('an.barangay') }, { key: 'a', label: t('an.col.suitable') }, { key: 'total', label: t('an.col.total') }]} filename="suitable_squares_by_barangay" summary={t('an.sum.top', { top: top(brgy) })}>
           <HBars rows={brgy} series={[{ label: t('an.col.suitable'), color: PALETTE.blue }]} xLabel={t('an.ax.squares')} />
         </ChartCard>
 
-        <ChartCard tourId="an-c-species" title={t('an.c.species')} rows={spRows} columns={colCsv()} filename="suitable_squares_by_species" summary={t('an.sum.top', { top: top(spRows) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-species" title={t('an.c.species')} rows={spRows} columns={colCsv()} filename="suitable_squares_by_species" summary={t('an.sum.top', { top: top(spRows) })}>
           <HBars rows={spRows} series={[{ label: t('an.ax.squares'), color: PALETTE.green }]} xLabel={t('an.ax.squares')} limit={10} />
         </ChartCard>
 
         <ChartCard
+          forceOpen={tileView}
           tourId="an-c-ph"
           title={t('an.c.ph')}
           note={t('an.c.ph.note', { with: nf(d.ph.squares_with_estimate), without: nf(d.ph.squares_without_estimate) })}
@@ -193,11 +229,11 @@ export default function AnalyticsPanel() {
           <VBars data={phRows} xLabel={t('an.ax.ph')} yLabel={t('an.ax.squares')} color={PALETTE.orange} />
         </ChartCard>
 
-        <ChartCard tourId="an-c-verdict" title={t('an.c.verdict')} note={t('an.c.verdict.note')} rows={vRows} columns={[{ key: 'label', label: t('an.col.name') }, { key: 'a', label: t('an.ax.pairs') }]} filename="ph_verdict_counts" summary={t('an.sum.top', { top: top([...vRows].sort((a, b) => b.a - a.a)) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-verdict" title={t('an.c.verdict')} note={t('an.c.verdict.note')} rows={vRows} columns={[{ key: 'label', label: t('an.col.name') }, { key: 'a', label: t('an.ax.pairs') }]} filename="ph_verdict_counts" summary={t('an.sum.top', { top: top([...vRows].sort((a, b) => b.a - a.a)) })}>
           <HBars rows={vRows} series={[{ label: t('an.ax.pairs'), color: PALETTE.orange }]} xLabel={t('an.ax.pairs')} />
         </ChartCard>
 
-        <ChartCard tourId="an-c-zone" title={t('an.c.zone')} rows={zRows} columns={colCsv()} filename="squares_by_zone" summary={t('an.sum.top', { top: top(zRows) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-zone" title={t('an.c.zone')} rows={zRows} columns={colCsv()} filename="squares_by_zone" summary={t('an.sum.top', { top: top(zRows) })}>
           <HBars rows={zRows} series={[{ label: t('an.ax.squares'), color: PALETTE.green }]} xLabel={t('an.ax.squares')} limit={8} />
           <ul className="an-callouts">
             <li data-role="outside-zoning">{t('an.land.outside', { n: nf(d.land.outside_zoning_map) })}</li>
@@ -206,6 +242,7 @@ export default function AnalyticsPanel() {
         </ChartCard>
 
         <ChartCard
+          forceOpen={tileView}
           tourId="an-c-activity"
           title={t('an.c.activity')}
           note={d.activity.by_week.length === 0 ? t('an.empty.text') : d.activity.note}
@@ -222,6 +259,7 @@ export default function AnalyticsPanel() {
         </ChartCard>
 
         <ChartCard
+          forceOpen={tileView}
           tourId="an-c-trees"
           title={t('an.c.trees')}
           rows={weeks}
@@ -232,11 +270,11 @@ export default function AnalyticsPanel() {
           {weeks.length === 0 ? <EmptyState icon="clipboard" title={t('an.empty.title')} text={t('an.empty.text')} /> : <VBars data={weeks.map((w) => ({ label: w.label, value: w.trees_planned }))} xLabel={t('an.ax.week')} yLabel={t('an.ax.trees')} color={PALETTE.green} />}
         </ChartCard>
 
-        <ChartCard tourId="an-c-pvb" title={t('an.c.pvb')} note={d.planned_vs_planted.note} rows={pvB} columns={[{ key: 'label', label: t('an.barangay') }, { key: 'a', label: t('an.planned') }, { key: 'b', label: t('an.planted') }]} filename="planned_vs_planted_by_barangay" summary={t('an.sum.top', { top: top(pvB) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-pvb" title={t('an.c.pvb')} note={d.planned_vs_planted.note} rows={pvB} columns={[{ key: 'label', label: t('an.barangay') }, { key: 'a', label: t('an.planned') }, { key: 'b', label: t('an.planted') }]} filename="planned_vs_planted_by_barangay" summary={t('an.sum.top', { top: top(pvB) })}>
           {pvB.length === 0 ? <EmptyState icon="clipboard" title={t('an.empty.title')} text={t('an.empty.text')} /> : <HBars rows={pvB} series={pvSeries} xLabel={t('an.ax.trees')} />}
         </ChartCard>
 
-        <ChartCard tourId="an-c-pvs" title={t('an.c.pvs')} note={d.planned_vs_planted.note} rows={pvS} columns={[{ key: 'label', label: t('an.species') }, { key: 'a', label: t('an.planned') }, { key: 'b', label: t('an.planted') }]} filename="planned_vs_planted_by_species" summary={t('an.sum.top', { top: top(pvS) })}>
+        <ChartCard forceOpen={tileView} tourId="an-c-pvs" title={t('an.c.pvs')} note={d.planned_vs_planted.note} rows={pvS} columns={[{ key: 'label', label: t('an.species') }, { key: 'a', label: t('an.planned') }, { key: 'b', label: t('an.planted') }]} filename="planned_vs_planted_by_species" summary={t('an.sum.top', { top: top(pvS) })}>
           {pvS.length === 0 ? <EmptyState icon="clipboard" title={t('an.empty.title')} text={t('an.empty.text')} /> : <HBars rows={pvS} series={pvSeries} xLabel={t('an.ax.trees')} />}
         </ChartCard>
       </div>

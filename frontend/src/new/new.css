@@ -319,6 +319,8 @@
 .nw-dates .nw-input { margin-bottom: 4px; color-scheme: dark; }
 .nw-error { color: var(--c-danger); font-size: 12px; margin: 0 0 8px; font-weight: 600; }
 .nw-strip-row { margin: 8px 0 0; }
+.nw-month-range { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 14px; }
+.nw-month-range-label { color: var(--c-muted); }
 .nw-count { margin-left: auto; font-size: 12px; color: var(--c-muted); align-self: center; }
 
 .nw-months { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 3px; vertical-align: middle; }
@@ -1174,6 +1176,8 @@ select.nw-input option, select.nw-input optgroup { background: var(--c-info); co
 .nw-assistant-form > div { flex: 1; min-width: 0; }
 .nw-assistant-answer { border-top: 1px solid var(--c-line); margin-top: 12px; padding-top: 8px; overflow-wrap: anywhere; }
 .nw-assistant-answer p { margin: 6px 0; }
+.nw-assistant-sources { margin: 6px 0 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+.nw-assistant-sources code { font-size: 12px; }
 .nw-assistant-launch { min-height: 36px; white-space: nowrap; }
 
 .nw-report-fields { display: grid; gap: 8px; margin: 0; }

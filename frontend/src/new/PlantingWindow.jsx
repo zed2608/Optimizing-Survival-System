@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import MonthStrip from './MonthStrip.jsx'
-import { addDays, bestSeasonWindow, formatSpan, MAX_DAYS, monthsText, monthsTextFull, parseMonths, windowMonths } from './season.js'
+import { addDays, bestSeasonWindow, formatSpan, MAX_DAYS, MONTH_SHORT, parseMonths, windowMonths } from './season.js'
 
 // Step 3: the planting window (start and end date), the 12-month strip of the months it covers, the
 // button that jumps to the next planting season (the best window of NEXT_SEASON_DAYS days that starts today or later).
 export default function PlantingWindow({ win, species }) {
   const [jumped, setJumped] = useState('')
   const months = windowMonths(win.applied.start, win.applied.end)
+  const startMonth = months.length ? MONTH_SHORT[months[0] - 1] : null
+  const endMonth = months.length ? MONTH_SHORT[months[months.length - 1] - 1] : null
+  const monthRange = startMonth && endMonth
+    ? (startMonth === endMonth ? startMonth : `${startMonth} - ${endMonth}`)
+    : 'None selected'
   const list = species.status === 'ok' ? species.data.species : null
 
   const jump = () => {
@@ -48,10 +52,10 @@ export default function PlantingWindow({ win, species }) {
           {win.error}
         </p>
       )}
-      <div className="nw-strip-row" data-tour="s-months">
-        <MonthStrip ring={months} size="large" label={`Months your dates cover: ${monthsText(months)}.`} />
+      <div className="nw-month-range" data-tour="s-months">
+        <span className="nw-month-range-label">Planting months</span>
+        <strong>{monthRange}</strong>
       </div>
-      <p className="nw-hint nw-months-spelled">Covers: {monthsTextFull(months)}.</p>
       <button type="button" className="nw-btn nw-btn-wide" onClick={jump} disabled={!list} data-tour="s-jump">
         Jump to the next planting season
       </button>

@@ -14,9 +14,10 @@ const fmtN = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : String(
 // scrollable; click an item to reveal its details"); clicking the row opens the chart, its note, the "View as table" toggle and
 // the CSV button underneath. All ten cards closed add up to one short, scannable list instead of ten full-size charts stacked
 // and scrolling past the fold; opening one never moves the others.
-export function ChartCard({ title, note, children, rows, columns, filename, summary, tourId, defaultOpen = false }) {
+export function ChartCard({ title, note, children, rows, columns, filename, summary, tourId, defaultOpen = false, forceOpen = false }) {
   const lang = useLang()
-  const [open, setOpen] = useState(defaultOpen)
+  const [localOpen, setLocalOpen] = useState(defaultOpen)
+  const open = forceOpen || localOpen
   const [table, setTable] = useState(false)
   const id = useId()
   return (
@@ -30,7 +31,7 @@ export function ChartCard({ title, note, children, rows, columns, filename, summ
       viewport={{ once: true, margin: '0px 0px -40px 0px' }}
       transition={motionAllowed() ? { duration: 0.5, ease: [0.2, 0.7, 0.2, 1] } : { duration: 0 }}
     >
-      <button type="button" className="an-chart-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="an-chart-toggle" aria-expanded={open} aria-controls={id} onClick={() => setLocalOpen((v) => !v)}>
         <span className="an-chart-toggle-text">
           <h3>{title}</h3>
           {!open && summary && <span className="an-chart-summary muted">{summary}</span>}
@@ -197,7 +198,7 @@ export function GroupBars({ data, series, xLabel, yLabel, height = 200 }) {
                 <title>{`${d.label} · ${s.label}: ${fmtN(d[s.key] ?? 0)}`}</title>
               </rect>
             ))}
-            <text x={pad.l + i * gw + gw / 2} y={height - pad.b + 14} textAnchor="middle" className="an-tick" transform={`rotate(35 ${pad.l + i * gw + gw / 2} ${height - pad.b + 14})`}>
+            <text x={pad.l + i * gw + gw / 2} y={height - pad.b + 16} textAnchor="middle" className="an-tick an-tick-horizontal">
               {d.label}
             </text>
           </g>

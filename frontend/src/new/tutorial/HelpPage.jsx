@@ -57,7 +57,7 @@ function PrintGuide() {
 }
 
 // The Help page (full screen): searchable questions and answers, a short glossary, the tour buttons and "Print this guide".
-export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickTour, usingRules = false, species, plan }) {
+export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickTour, usingRules = false, species, plan, selectedContext = null }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(initialFaq ?? null)
   const closeRef = useRef(null)
@@ -100,7 +100,15 @@ export default function HelpPage({ initialFaq, screen, onClose, onTour, onQuickT
         </div>
       </div>
       <div className="nw-helppage-body">
-        <PlantingAssistant species={species} plan={plan} />
+        <PlantingAssistant
+          species={species}
+          plan={plan}
+          pointId={selectedContext?.pointId || null}
+          point={selectedContext?.point || null}
+          area={selectedContext?.area || null}
+          purpose={selectedContext?.purpose || null}
+          rank={selectedContext?.rank || null}
+        />
         <p className="nw-helppage-lead">The tour of this page explains {SCREENS[screen]?.name ?? 'the page that is open'}. All tours lists a tour for every page and a short one for every section.</p>
         <label className="nw-label" htmlFor="nw-help-search">
           Search the questions

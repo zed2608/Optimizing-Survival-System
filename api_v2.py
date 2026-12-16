@@ -81,6 +81,9 @@ API_CFG = {
     "plans_list_max_limit": 100,
     "plan_id_max_len": 100,                         # plan ids are letters, digits, underscore, hyphen only
     "s_source": None,                                  # S_SOURCE (round 19): None = matching.S_SOURCE ("rf", the default since round 19c; falls back to "rules" with a warning when s_prob is missing) or the environment variable OS_S_SOURCE; "rules" | "rf" (Random Forest probability s_prob in place of S everywhere)
+    "gemini_api_key": os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_API_KEY") or "",
+    "gemini_model": os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
+    "gemini_timeout_seconds": 12,
     "layout_mode": rp.CFG["layout_mode"],           # LAYOUT_MODE: "blocks" (new default: n_saplings = total trees planted in blocks at the species spacing) or "points" (one tree per square, the plan of before)
     "campaign_name_max": 80,                        # same limit as CampaignIn.name; a top-up name "<campaign> (top-up N)" is cut to fit
     "advisory_area_margin_deg": 0.1,                # /advisory/seasonal: the coordinate must be this close (degrees) to the mapped grid
@@ -152,7 +155,7 @@ LIMITS = [
     f"not yet confirmed by the agriculturist or MENRO. The {sv.CFG['success_threshold_pct']:.0f}% survival-rate threshold shown on a plan's report, measured at the {sv.CFG['success_threshold_round'].replace('_', ' ')} round, "
     "is DENR's own stated National Greening Program requirement, not a figure measured for this project's species or sites - it is a starting benchmark, pending the agriculturist's confirmation, not a verified standard for San Mateo.",
 ]
-FIELD_LIMITS = LIMITS[-2:]
+FIELD_LIMITS = LIMITS[11:13]
 
 
 UNZONED_NOTE = "Land outside our zoning map; the CLUP 2021-2031 shows it as Forest Reserve (Watershed): coordinate with MENRO and DENR before planting"
@@ -1963,6 +1966,17 @@ class CampaignIn(BaseModel):
         return v
 
 
+class AssistantRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=250)
+    species_id: Optional[int] = Field(default=None, ge=1)
+    plan_id: Optional[str] = Field(default=None, max_length=100)
+    point_id: Optional[int] = Field(default=None, ge=1)
+    barangay: Optional[str] = Field(default=None, max_length=120)
+    purpose: Optional[str] = Field(default=None, max_length=40)
+    area_kind: Optional[str] = Field(default=None, max_length=40)
+    area_name: Optional[str] = Field(default=None, max_length=120)
+
+
 class PlanRequest(BaseModel):
     purpose: Purpose
     n_saplings: Optional[int] = Field(None, ge=API_CFG["plan_min_saplings"], le=API_CFG["plan_max_saplings"], description="total trees (the automatic mix), or leave it out and send species_counts")
@@ -2160,7 +2174,7 @@ def plan_files(d, plan_id):
     root = plans_dir(d)
     csv, js = (root / f"{plan_id}.csv").resolve(), (root / f"{plan_id}_summary.json").resolve()
     if csv.parent != root or js.parent != root or not csv.is_file() or not js.is_file():
-        raise HTTPException(404, f"Plan '{plan_id}' was not found. Check Campaign Logs for the list of saved plans.")
+        raise HTTPException(404, f"Plan '{plan_id}' was not found. GET /plans lists saved plans; use Campaign Logs to open or review an existing plan.")
     return csv, js
 
 
@@ -2476,6 +2490,218 @@ def load_plan(d, plan_id):
     return pd.read_csv(csv), json.loads(js.read_text(encoding="utf-8"))
 
 
+def assistant_status(d=None):
+    cfg = d.cfg if d is not None else API_CFG
+    key = str(cfg.get("gemini_api_key") or "")
+    model = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite")
+    return {
+        "provider": "gemini" if key else "local",
+        "configured": bool(key),
+        "model": model if key else None,
+        "mode": "grounded-ai" if key else "local-lookup",
+        "note": "Gemini may paraphrase only retrieved system facts; it does not calculate suitability or survival." if key else
+                "Gemini is not configured. The assistant remains available through its local verified lookup.",
+    }
+
+
+def assistant_species_context(d, req):
+    sp = d.ctx.species
+    matches = []
+    if req.species_id:
+        matches = [r for r in sp.itertuples(index=False) if int(r.species_id) == req.species_id]
+    else:
+        q = re.sub(r"[^a-z0-9]+", " ", str(req.question).lower()).strip()
+        for r in sp.itertuples(index=False):
+            common = re.sub(r"[^a-z0-9]+", " ", str(r.common_name).lower()).strip()
+            scientific = re.sub(r"[^a-z0-9]+", " ", str(r.scientific_name).lower()).strip()
+            if common and (' ' + common + ' ') in (' ' + q + ' '):
+                matches.append(r)
+            elif scientific and (' ' + scientific + ' ') in (' ' + q + ' '):
+                matches.append(r)
+    if len(matches) != 1:
+        return None
+    r = matches[0]
+    sid = int(r.species_id)
+    return {
+        "species_id": sid,
+        "common_name": py(r.common_name),
+        "scientific_name": py(r.scientific_name),
+        "planting_months": py(r.planting_months),
+        "elev_min_m": py(r.elev_min_m),
+        "elev_max_m": py(r.elev_max_m),
+        "max_slope_pct": py(r.max_slope_pct),
+        "source_ref": f"/species/{sid}",
+    }
+
+
+def assistant_point_context(d, req):
+    if not req.point_id:
+        return None
+    j = d.legal_index.get(req.point_id)
+    if j is None:
+        return None
+    pt = d.all_points.iloc[d.allpt_index.get(req.point_id)]
+    purpose = req.purpose if req.purpose in mt.PURPOSES else None
+    ranked = []
+    if purpose:
+        S_row = d.ctx.S[j]
+        W_row = mt.weights(S_row[None, :], d.ctx.P[purpose])[0]
+        order = np.argsort(-W_row)
+        species_ids = d.ctx.species["species_id"].to_numpy(dtype=float).ravel()
+        common_names = d.ctx.species["common_name"].astype(str).to_numpy().ravel()
+        s_values = np.asarray(S_row, dtype=float).ravel()
+        w_values = np.asarray(W_row, dtype=float).ravel()
+        def scalar(value):
+            a = np.asarray(value).ravel()
+            return a[0] if len(a) else None
+        for k in order[:5]:
+            ranked.append({"species_id": int(scalar(species_ids[k])), "common_name": py(scalar(common_names[k])), "S": round(float(scalar(s_values[k])), 4), "W": round(float(scalar(w_values[k])), 4)})
+    barangay = req.barangay
+    if not barangay and j < len(d.point_barangay):
+        b_idx = int(d.point_barangay[j])
+        if 0 <= b_idx < len(d.barangay_display):
+            barangay = d.barangay_display[b_idx]
+    return {
+        "point_id": int(req.point_id),
+        "barangay": barangay,
+        "zone": py(pt.zone_desc),
+        "zone_condition": py(pt.zone_condition) if "zone_condition" in d.all_points else None,
+        "purpose": purpose,
+        "top_ranked": ranked,
+        "source_ref": f"/rank?purpose={purpose}&point_id={req.point_id}" if purpose else f"/search/point?q={req.point_id}",
+    }
+
+
+def assistant_analytics_context(d, req):
+    if not req.area_kind and not req.area_name and not req.barangay:
+        return None
+    try:
+        summary = analytics_summary(
+            barangay=req.barangay,
+            species_id=req.species_id,
+            date_from=None,
+            date_to=None,
+            d=d,
+        )
+    except Exception:
+        return None
+    if not isinstance(summary, dict):
+        return None
+    suitability = summary.get("suitability") or {}
+    plans = summary.get("plans") or {}
+    field = summary.get("field") or {}
+    return {
+        "scope": "filtered-analytics",
+        "barangay": req.barangay,
+        "area_kind": req.area_kind,
+        "area_name": req.area_name,
+        "top_species": suitability.get("top_species"),
+        "per_barangay": suitability.get("per_barangay"),
+        "plan_counts": plans,
+        "field_counts": field,
+        "source_ref": "/analytics/summary",
+    }
+
+
+def assistant_plan_context(d, plan_id):
+    if not plan_id:
+        return None
+    plan, summary = load_plan(d, plan_id)
+    blocks = "trees_planned" in plan.columns
+    palette = summary.get("palette") or []
+    if blocks:
+        total = int(pd.to_numeric(plan.get("trees_planned"), errors="coerce").fillna(0).sum())
+        breakdown = plan.assign(_trees=pd.to_numeric(plan["trees_planned"], errors="coerce").fillna(0)).groupby("species", dropna=False)["_trees"].sum()
+    else:
+        total = len(plan)
+        breakdown = plan.groupby("species", dropna=False).size()
+    return {
+        "plan_id": plan_id,
+        "layout_mode": "blocks" if blocks else "points",
+        "purpose": summary.get("purpose"),
+        "total_planned_trees": total,
+        "block_or_point_count": len(plan),
+        "species_breakdown": {str(k): int(v) for k, v in breakdown.items()},
+        "palette": [{"species": p.get("species"), "count": p.get("count"), "share": p.get("share")} for p in palette],
+        "source_ref": f"/plans/{plan_id}",
+    }
+
+
+@app.get("/assistant/status")
+def assistant_status_endpoint(d=Depends(D)):
+    return assistant_status(d)
+
+
+@app.post("/assistant/query")
+def assistant_query(req: AssistantRequest, d=Depends(D)):
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(422, "Enter a question for the planting assistant.")
+
+    species_context = assistant_species_context(d, req)
+    try:
+        plan_context = assistant_plan_context(d, req.plan_id)
+    except HTTPException:
+        plan_context = None
+    point_context = assistant_point_context(d, req)
+    analytics_context = assistant_analytics_context(d, req)
+
+    context = {"scope": "local-project-records-only", "species": species_context, "plan": plan_context,
+               "selected_point": point_context, "analytics": analytics_context,
+               "rules": ["Do not invent missing values.", "Do not calculate or predict suitability.", "Do not claim actual survival.",
+                         "Use only the JSON context.", "If a fact is missing, say it is not recorded."]}
+    local_text = "I could not identify a supported question or a species in the loaded records. Use a full species name or summarize a loaded plan."
+    sources = [{"kind": "scope", "label": "Assistant scope", "ref": "local-project-records-only"}]
+    if point_context:
+        top = point_context.get("top_ranked") or []
+        top_text = ", ".join(f"{x['common_name']} (W {x['W']:.2f})" for x in top[:3])
+        local_text = f"Selected point {point_context['point_id']} is in {point_context['barangay'] or 'a recorded area'}. " + (f"Top recorded matches for {point_context['purpose']}: {top_text}." if top_text else "No suitability ranking is available for the selected purpose.")
+        sources = [{"kind": "api", "label": "Selected point rank", "ref": point_context["source_ref"]}]
+    elif analytics_context:
+        local_text = f"Analytics summary is available for {analytics_context['area_name'] or analytics_context['barangay'] or 'the selected area'}."
+        sources = [{"kind": "api", "label": "Analytics summary", "ref": analytics_context["source_ref"]}]
+    elif species_context:
+        local_text = f"{species_context['common_name']} ({species_context['scientific_name'] or 'scientific name not recorded'}). Best planting months: {species_context['planting_months'] or 'not recorded'}. Elevation range: {species_context['elev_min_m']} to {species_context['elev_max_m']} m. Maximum recorded slope: {species_context['max_slope_pct'] or 'not recorded'}%."
+        sources = [{"kind": "api", "label": species_context["common_name"], "ref": species_context["source_ref"]}]
+    elif plan_context:
+        local_text = f"The loaded plan contains {plan_context['total_planned_trees']} planned trees across {plan_context['block_or_point_count']} {plan_context['layout_mode']} entries."
+        sources = [{"kind": "plan", "label": "Currently loaded planting plan", "ref": plan_context["source_ref"]}]
+
+    status = assistant_status(d)
+    if not status["configured"]:
+        return {"provider": "local", "mode": "local-lookup", "text": local_text,
+                "source": "Local verified lookup.",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
+
+    key = str(d.cfg.get("gemini_api_key") or "")
+    model = str(d.cfg.get("gemini_model") or "gemini-3.5-flash-lite")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model, safe='-_.')}:generateContent?key={urllib.parse.quote(key, safe='')}"
+    prompt = ("Answer as the San Mateo urban-greening planting assistant. "
+              "Use only VerifiedContext. Do not invent values, calculate suitability, or claim field survival. "
+              "Keep the answer under 180 words and name missing facts as not recorded. "
+              f"Question: {question}\nVerifiedContext: {json.dumps(context, ensure_ascii=False)}")
+    payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+               "generationConfig": {"temperature": 0.1, "maxOutputTokens": 350}}
+    try:
+        request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(request, timeout=float(d.cfg.get("gemini_timeout_seconds") or 12)) as response:
+            body = json.loads(response.read().decode("utf-8"))
+        parts = (((body.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+        ai_text = " ".join(str(p.get("text") or "").strip() for p in parts if p.get("text")).strip()
+        if not ai_text:
+            raise ValueError("empty Gemini response")
+        return {"provider": "gemini", "mode": "grounded-ai", "model": model, "text": ai_text,
+                "source": "Gemini paraphrase of verified project records.",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
+    except Exception:
+        return {"provider": "local", "mode": "local-fallback", "model": model,
+                "text": local_text, "source": "Gemini unavailable; local verified lookup.",
+                "scope": "selected-point" if point_context else "analytics" if analytics_context else "species-records" if species_context else "loaded-plan" if plan_context else "out-of-scope",
+                "sources": sources}
+
+
 def block_progress(d, plan_id, plan):
     """The progress of a plan in blocks from the append-only field checks. Per block the latest relevant event wins: planted only counts for THIS plan, not_plantable / needs_recheck /
     verified_plantable are facts about the square. States: done (all trees planted), partly (some), problem (not plantable), to_do (nothing planted yet)."""
@@ -2678,7 +2904,7 @@ def download_kit(filename: str, d=Depends(D)):
     check_plan_id(plan_id)
     path = kit_zip_path(d, plan_id)
     if path.parent != (d.work / d.cfg["kits_dir"]).resolve() or not path.is_file():
-        raise HTTPException(404, f"No field kit has been built for plan '{plan_id}' yet. Use the 'Build field kit' button on the plan first, then download it.")
+        raise HTTPException(404, f"No field kit has been built for plan '{plan_id}' yet. POST /plans/{plan_id}/field-kit builds it; the 'Build field kit' button also builds it before download.")
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 
