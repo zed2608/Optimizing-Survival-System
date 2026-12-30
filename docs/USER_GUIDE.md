@@ -118,11 +118,11 @@ Click corners on the map. Finish area closes the shape and locks it; Undo remove
 
 Turn your choices into a plan: a campaign name, an optional assigned unit, and how many trees in total (1 to 2000, or a number per species if you chose your own). A block is one 100 m grid square planted at the species spacing.
 
-**11. Create plan**
+**11. Compare plans**
 
-This button saves the plan on the server, after showing what it will use: the area, the dates, the species, and how many suitable squares are available. The tour only shows it: it will not press it.
+This shows the manuscript-aligned Hungarian allocation beside the experimental spatial-penalty allocation. Nothing is saved until you choose one, give a reason, and save it with a campaign name. The tour will not press the button.
 
-*Watch for:* After a plan is made, Make another plan starts again and the plan stays saved in Campaign Logs.
+*Watch for:* After saving, Make another plan starts again and the plan stays saved in Campaign Logs.
 
 #### The More list
 
@@ -676,7 +676,7 @@ Short advice from the MAO interview, shown on a species card and marked Provisio
 
 **How do I make a plan?**
 
-Work down the five steps on the left: Goal, Purpose, Planting window, Species or Area, and Plan. In step 5, name the campaign, say how many trees, and press Create plan.
+Work down the five steps on the left: Goal, Purpose, Planting window, Species or Area, and Plan. In step 5, compare both allocations, choose one, write why, and save it with a campaign name.
 
 **How do I choose the number of trees for each species?**
 

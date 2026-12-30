@@ -65,6 +65,7 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
   const counts = s.species_counts ?? null
   const asked = new Map((counts?.per_species ?? []).map((r) => [r.species_id, r]))
   const partner = result.partners ?? null
+  const comparisonDecision = s.comparison_decision ?? null
 
   // "Check first": only what needs attention (a line with a zero count is never shown)
   const nGround = gc?.flagged_trees ?? 0
@@ -160,6 +161,14 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
           </div>
         )}
       </section>
+
+      {comparisonDecision && (
+        <section className="nw-pcard" aria-label="Allocation decision">
+          <h3>Allocation decision</h3>
+          <p>{comparisonDecision.label}</p>
+          <p>{comparisonDecision.reason}</p>
+        </section>
+      )}
 
       {checkFirst && (
         <section className="nw-pcard nw-checkfirst" aria-label="Check first">

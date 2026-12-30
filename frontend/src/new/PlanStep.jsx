@@ -1,4 +1,5 @@
 import CountsForm from './CountsForm.jsx'
+import PlanComparison from './PlanComparison.jsx'
 import HelpTip from './HelpTip.jsx'
 import { plainWarning } from './plainWords.js'
 import SeasonNotice from './SeasonNotice.jsx'
@@ -9,7 +10,7 @@ const PRESETS = [50, 100, 300, 500]
 // Step 5 "Plan": campaign name, assigned unit, the trees (one number for the automatic mix, or one row per chosen species), a compact summary of what the plan will use,
 // the capacity message, and the one primary button.
 export default function PlanStep({
-  name, onName, unit, onUnit, n, onN, nValid, areaLabel, areaSplit = null, modeLabel, windowText, preview, reason, onCreate, creating, createError, result, onAnother, seasonNoticeProps,
+  name, onName, unit, onUnit, n, onN, nValid, areaLabel, areaSplit = null, modeLabel, windowText, preview, reason, saveReason, onCompare, comparing, comparison, comparisonStale, selectedVariant, onSelectVariant, decisionReason, onDecisionReason, onSaveComparison, savingComparison, canSaveComparison, comparisonError, result, onAnother, seasonNoticeProps,
   countsMode = false, countRows = [], counts = {}, onCount, areaMode = false, ownSpecies = false, onOwnSpecies, onAutoMix, picker = null,
 }) {
   const p = preview.status === 'ok' ? preview.data : null
@@ -114,19 +115,22 @@ export default function PlanStep({
       )}
       {p && !p.can_create && p.reason === 'no_suitable_squares' && <Callout tone="error">{plainWarning(p.message)}</Callout>}
 
-      <button type="button" className="nw-btn nw-btn-go nw-btn-wide" disabled={!!reason || creating} onClick={onCreate} data-role="create-plan" data-tour="p-create" data-tour-unsafe>
-        {creating ? 'Creating…' : 'Create plan'}
-      </button>
-      {reason && (
-        <p className="nw-hint" role="status" id="nw-plan-reason">
-          {reason}
-        </p>
-      )}
-      {createError && (
-        <Callout tone="error" role="alert">
-          {plainWarning(createError)}
-        </Callout>
-      )}
+      {(reason || saveReason) && <p className="nw-hint" role="status" id="nw-plan-reason">{reason || saveReason}</p>}
+      <PlanComparison
+        comparison={comparison}
+        stale={comparisonStale}
+        selectedVariant={selectedVariant}
+        onSelect={onSelectVariant}
+        decisionReason={decisionReason}
+        onDecisionReason={onDecisionReason}
+        onCompare={onCompare}
+        onSave={onSaveComparison}
+        canCompare={!reason}
+        canSave={canSaveComparison}
+        comparing={comparing}
+        saving={savingComparison}
+        error={comparisonError}
+      />
       {result && (
         <Callout
           tone={placed < requested ? 'warning' : 'success'}

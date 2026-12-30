@@ -31,8 +31,8 @@ def comparison_data(monkeypatch):
     context = mt.Context(sites, species, np.tile([[0.85, 0.9]], (len(sites), 1)), {"urban": np.array([0.8, 0.75])},
                          Path("unused.csv"), {})
     data = SimpleNamespace(
-        ctx=context, cfg={"default_seed": 19, "layout_mode": "blocks", "field_exclude_not_plantable": True},
-        field_ex_ids={100}, zoning_on=False, dataset={"combined_hash12": "synthetic-test"},
+        ctx=context, cfg={"default_seed": 19, "layout_mode": "blocks", "field_exclude_not_plantable": True, "data_dir": "processed"},
+        field_ex_ids={100}, field_current={}, zoning_on=False, dataset={"combined_hash12": "synthetic-test"},
         score_run={"slope_mode": "graded"}, species_idx={1: 0, 2: 1},
     )
     monkeypatch.setattr(rp, "fetch_pair_info", lambda _path, _pairs: {})
@@ -63,6 +63,9 @@ def test_comparison_returns_repeatable_exact_allocations_and_changes_fingerprint
     data.ctx.S[1, 0] -= 0.01
     recomputed = api_v2.plan_compare(request, q_season=None, d=data)
     assert recomputed["input_fingerprint"] != first["input_fingerprint"]
+    data.field_current[101] = {"status": "verified_plantable", "disputed": False}
+    field_changed = api_v2.plan_compare(request, q_season=None, d=data)
+    assert field_changed["input_fingerprint"] != recomputed["input_fingerprint"]
 
 
 def test_comparison_rejects_campaigns_and_unknown_areas(comparison_data):
@@ -84,3 +87,66 @@ def test_comparison_returns_a_clear_error_when_the_area_cannot_fit_the_requested
         api_v2.plan_compare(request, q_season=None, d=comparison_data)
 
     assert exc.value.status_code == 400
+
+
+def test_save_recomputes_fingerprint_and_persists_the_selected_allocation_and_reason(comparison_data, monkeypatch):
+    data = comparison_data
+    base_request = api_v2.PlanRequest(purpose="urban", species_counts={1: 10, 2: 10}, seed=19, layout_mode="blocks")
+    compared = api_v2.plan_compare(base_request, q_season=None, d=data)
+    expected = compared["experimental"]["allocation"]
+    saved = {}
+
+    def save_plan(_data, _purpose, plan, summary):
+        saved["plan"] = plan.copy()
+        saved["summary"] = summary
+        return "plan_test", Path("plan_test.csv"), Path("plan_test_summary.json")
+
+    def render_plan(_data, plan, summary, plan_id, _extra=None):
+        return {"plan_id": plan_id, "plan": plan, "summary": summary}
+
+    monkeypatch.setattr(api_v2, "save_plan", save_plan)
+    monkeypatch.setattr(api_v2, "render_plan", render_plan)
+    save_request = api_v2.PlanComparisonSaveRequest(
+        request=api_v2.PlanRequest(purpose="urban", species_counts={1: 10, 2: 10}, seed=19, layout_mode="blocks",
+                                   campaign={"name": "Tree Day", "unit": "MENRO"}),
+        input_fingerprint=compared["input_fingerprint"], selected_variant="experimental", decision_reason="Use this alternative for review.",
+    )
+
+    result = api_v2.plan_compare_save(save_request, q_season=None, d=data)
+
+    assert result["plan_id"] == "plan_test"
+    saved_rows = saved["plan"].sort_values("point_id").to_dict(orient="records")
+    expected_rows = sorted(expected, key=lambda row: row["point_id"])
+    assert [(row["point_id"], row["species_id"], row["trees_planned"]) for row in saved_rows] == [
+        (row["point_id"], row["species_id"], row["trees_planned"]) for row in expected_rows
+    ]
+    assert saved["summary"]["campaign"]["name"] == "Tree Day"
+    assert saved["summary"]["comparison_decision"]["selected_variant"] == "experimental"
+    assert saved["summary"]["comparison_decision"]["reason"] == "Use this alternative for review."
+
+
+def test_save_refuses_a_stale_fingerprint_before_persisting(comparison_data, monkeypatch):
+    monkeypatch.setattr(api_v2, "save_plan", lambda *_args, **_kwargs: pytest.fail("stale comparison was saved"))
+    plan_request = api_v2.PlanRequest(purpose="urban", n_saplings=20, campaign={"name": "Tree Day"})
+    comparison = api_v2.plan_compare(api_v2.PlanRequest(purpose="urban", n_saplings=20), q_season=None, d=comparison_data)
+    comparison_data.field_current[101] = {"status": "needs_recheck", "disputed": False}
+    request = api_v2.PlanComparisonSaveRequest(request=plan_request, input_fingerprint=comparison["input_fingerprint"],
+                                               selected_variant="baseline", decision_reason="Baseline review.")
+
+    with pytest.raises(HTTPException, match="Compare plans again") as exc:
+        api_v2.plan_compare_save(request, q_season=None, d=comparison_data)
+    assert exc.value.status_code == 409
+
+
+def test_save_requires_campaign_and_nonempty_decision_reason(comparison_data):
+    no_campaign = api_v2.PlanComparisonSaveRequest(
+        request=api_v2.PlanRequest(purpose="urban", n_saplings=20),
+        input_fingerprint="a" * 64, selected_variant="baseline", decision_reason="Some reason",
+    )
+    with pytest.raises(HTTPException, match="campaign name"):
+        api_v2.plan_compare_save(no_campaign, q_season=None, d=comparison_data)
+    with pytest.raises(ValueError, match="decision_reason"):
+        api_v2.PlanComparisonSaveRequest(
+            request=api_v2.PlanRequest(purpose="urban", n_saplings=20, campaign={"name": "Tree Day"}),
+            input_fingerprint="a" * 64, selected_variant="baseline", decision_reason="   ",
+        )
