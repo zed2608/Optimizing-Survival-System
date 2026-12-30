@@ -2263,6 +2263,36 @@ def plan_scope(d, req, season, strict=True, extra_exclude_ids=None):
                            empty=empty, message=message, family_dropped=family_dropped)
 
 
+def plan_comparison_fingerprint(d, req, sc, seed, layout):
+    """Fingerprint the resolved allocation inputs so a later save can reject stale comparison output."""
+    request = req.model_dump(mode="json", exclude={"campaign", "seed", "layout_mode"})
+    request.update({"seed": int(seed), "layout_mode": layout})
+    payload = {
+        "request": request,
+        "resolved_area": sc.area,
+        "eligible_species_ids": sc.ids_kept,
+        "species_removed_by_season": sc.removed,
+        "season": ({"start": sc.season.start.isoformat(), "end": sc.season.end.isoformat(), "filter": sc.season.filter} if sc.season else None),
+        "data": d.dataset,
+        "scores": {"source": d.ctx.s_source, "requested": d.ctx.s_requested, "warning": d.ctx.s_warning, "run": d.score_run},
+        "field_excluded_ids": sorted(int(x) for x in d.field_ex_ids),
+        "field_exclusion_enabled": bool(d.cfg["field_exclude_not_plantable"]),
+        "zoning_on": bool(d.zoning_on),
+        "habagat": getattr(d, "hab", None),
+        "solver_config": {"matching": mt.CFG, "palette": pal.CFG, "blocks": pal.BLOCK_CFG, "plan": rp.CFG,
+                          "site_rules": {"habagat": sr.HABAGAT_CFG, "rehab_zones": sr.REHAB_ZONES}},
+        "comparison": {"baseline": "hungarian", "experimental": "hungarian+spatial-penalty"},
+    }
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8"))
+    digest.update(sc.sub.sites.to_json(orient="split", double_precision=15).encode("utf-8"))
+    digest.update(sc.sub.species.to_json(orient="split", double_precision=15).encode("utf-8"))
+    digest.update(np.ascontiguousarray(np.asarray(sc.sub.S, dtype="<f8")).tobytes())
+    for purpose in sorted(sc.sub.P):
+        digest.update(purpose.encode("utf-8"))
+        digest.update(np.ascontiguousarray(np.asarray(sc.sub.P[purpose], dtype="<f8")).tobytes())
+    return digest.hexdigest()
+
+
 @app.post("/plan-event/preview")
 def plan_preview(req: PlanRequest, q_season=Depends(season_q), d=Depends(HD)):
     """What a plan request could use, WITHOUT creating or saving anything: suitable squares in the area, species available, field-check exclusions and whether a plan can be made."""
@@ -2333,6 +2363,61 @@ def plan_preview(req: PlanRequest, q_season=Depends(season_q), d=Depends(HD)):
                         "total": int(len(d.ctx.species))},
             "excluded_by_field_checks": sc.excluded_in_area,
             **season_extra(d, q_season, sc.ids_req)}
+
+
+@app.post("/plan-event/compare")
+def plan_compare(req: PlanRequest, q_season=Depends(season_q), d=Depends(HD)):
+    """Compare the manuscript-aligned Hungarian allocation with an experimental spatial-penalty re-solve; this endpoint never saves a plan or field event."""
+    if req.campaign is not None:
+        raise HTTPException(422, "Campaign details are not accepted for a comparison; this endpoint does not create or save campaigns.")
+    seed = d.cfg["default_seed"] if req.seed is None else req.seed
+    layout = req.layout_mode or d.cfg["layout_mode"]
+    sc = plan_scope(d, req, q_season, strict=True)
+    if req.species_counts and sc.removed:
+        names = dict(zip(d.ctx.species.species_id.astype(int), d.ctx.species.common_name))
+        who = ", ".join(names.get(i, str(i)) for i in sc.removed)
+        raise HTTPException(400, f"{who} {'is' if len(sc.removed) == 1 else 'are'} outside the best months for these dates, so the tree counts cannot be compared. "
+                                 "Change the dates, take the species out, or turn off 'Only species for my dates'.")
+    try:
+        comparison = rp.compare_plans(sc.sub, req.purpose, req.n_saplings, zone=req.zone, seed=seed, species_ids=sc.ids_kept,
+                                      layout_mode=layout, species_counts=req.species_counts)
+    except ValueError as ex:
+        raise HTTPException(400, str(ex))
+    except RuntimeError as ex:
+        raise HTTPException(409, str(ex))
+
+    base, experiment = comparison["baseline"], comparison["experimental"]
+    if not base["summary"]["palette"]:
+        raise HTTPException(400, "No species has eligible points (S >= 0.50) in this area, so no allocation comparison can be made.")
+    incomplete = [(label, result["summary"]["saplings_placed"], result["summary"]["saplings_unmatched"])
+                  for label, result in (("baseline", base), ("experimental", experiment)) if result["summary"]["saplings_unmatched"]]
+    if incomplete:
+        details = "; ".join(f"{label} placed {placed} trees and could not place {unmatched}" for label, placed, unmatched in incomplete)
+        raise HTTPException(400, f"Cannot compare complete allocations: {details}. Reduce the requested trees or choose another area.")
+
+    def variant(result, label, experimental):
+        summary, plan = result["summary"], result["plan"]
+        spatial = summary.get("spatial_diversity")
+        metrics = {"requested_trees": int(summary["n_saplings_requested"]), "placed_trees": int(summary["saplings_placed"]),
+                   "unmatched_trees": int(summary["saplings_unmatched"]), "allocation_count": int(len(plan)),
+                   "total_W": summary["total_W"], "mean_W": summary["mean_W"],
+                   "W_basis": "sum/mean of per-square W (one per block in blocks mode; one per tree in points mode)"}
+        allocation = [{key: py(value) for key, value in row.items()} for row in plan.to_dict(orient="records")]
+        return {"label": label, "method": "hungarian", "experimental": experimental, "spatial_penalty_applied": experimental,
+                "allocation": allocation, "palette": summary["palette"], "metrics": metrics,
+                "spatial_report": ({key: spatial[key] for key in ("iterations", "cluster_radius_m", "cluster_weight", "violations_before", "violations_after", "history")
+                                    if key in spatial} if spatial else None)}
+
+    return {"input_fingerprint": plan_comparison_fingerprint(d, req, sc, seed, layout),
+            "baseline": variant(base, "Manuscript-aligned baseline (Hungarian)", False),
+            "experimental": variant(experiment, "Experimental spatial-penalty re-solve", True),
+            "differences": comparison["differences"],
+            "context": {"area": sc.area, "purpose": req.purpose, "layout_mode": layout, "seed": int(seed),
+                        "effective_suitability_source": d.ctx.s_source, "slope_mode": d.score_run.get("slope_mode"),
+                        "field_checks": {"excluded_points": sc.excluded_in_area, "exclude_not_plantable": bool(d.cfg["field_exclude_not_plantable"])},
+                        "include_unzoned": bool(d.zoning_on),
+                        "season": ({"start": sc.season.start.isoformat(), "end": sc.season.end.isoformat(), "filter": sc.season.filter} if sc.season else None)},
+            "difference_note": "Differences describe allocation changes under the experimental penalty only; they do not establish ecological or survival benefit."}
 
 
 def request_snapshot(d, req, season, layout, seed):

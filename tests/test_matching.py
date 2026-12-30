@@ -28,6 +28,59 @@ def make_S(n_pts=400, n_sp=12, seed=0, p_ok=0.8):
     return np.where(rng.random((n_pts, n_sp)) < p_ok, rng.uniform(0.5, 1.0, (n_pts, n_sp)), rng.uniform(0, 0.49, (n_pts, n_sp)))
 
 
+def test_allocation_differences_classify_grid_ids_and_keep_full_changed_rows():
+    baseline = pd.DataFrame([
+        {"point_id": 1, "species_id": 4, "trees_planned": 10},
+        {"point_id": 2, "species_id": 5, "trees_planned": 8},
+        {"point_id": 3, "species_id": 6, "trees_planned": 7},
+        {"point_id": 5, "species_id": 8, "trees_planned": 2},
+    ])
+    experimental = pd.DataFrame([
+        {"point_id": 1, "species_id": 4, "trees_planned": 10},
+        {"point_id": 2, "species_id": 7, "trees_planned": 8},
+        {"point_id": 4, "species_id": 9, "trees_planned": 6},
+        {"point_id": 5, "species_id": 8, "trees_planned": 3},
+    ])
+
+    result = rp.allocation_differences(baseline, experimental)
+
+    assert result["counts"] == {"added": 1, "removed": 1, "reassigned": 2, "unchanged": 1}
+    assert result["added"][0]["point_id"] == 4 and result["added"][0]["experimental"]["species_id"] == 9
+    assert result["removed"][0]["point_id"] == 3 and result["removed"][0]["baseline"]["species_id"] == 6
+    assert [x["point_id"] for x in result["reassigned"]] == [2, 5]
+    assert result["reassigned"][1]["baseline"]["trees_planned"] == 2
+    assert result["reassigned"][1]["experimental"]["trees_planned"] == 3
+    assert result["unchanged"] == [1]
+
+
+@pytest.mark.parametrize("layout", ["points", "blocks"])
+def test_plan_comparison_repeats_the_same_quotas_without_changing_global_solver_config(monkeypatch, layout):
+    species = pd.DataFrame({
+        "species_id": [1, 2], "common_name": ["A", "B"], "genus": ["GA", "GB"],
+        "spacing_min_m": [10.0, 10.0], "spacing_max_m": [15.0, 15.0],
+        "planting_months": ["5;6;7", "5;6;7"], "is_dioecious": [False, False],
+        "category_raw": ["timber", "timber"], "use_tags": ["timber", "timber"],
+    })
+    sites = pd.DataFrame({
+        "point_id": np.arange(100, 130), "lon": np.linspace(121.0, 121.03, 30), "lat": 14.7,
+        "utm_e": np.arange(30) * 100.0, "utm_n": np.zeros(30), "zone_desc": "Forest Zone", "slope_pct": 5.0,
+    })
+    scores = np.tile(np.array([[0.85, 0.9]]), (len(sites), 1))
+    context = mt.Context(sites, species, scores, {"urban": np.array([0.8, 0.75])}, Path("unused.csv"), {})
+    monkeypatch.setattr(rp, "fetch_pair_info", lambda _path, _pairs: {})
+    solver_setting = rp.CFG["spatial_diversity"]
+    settings = {"seed": 19, "layout_mode": layout, "species_counts": {1: 10, 2: 10}, "species_ids": [1, 2]}
+
+    first = rp.compare_plans(context, "urban", 20, **settings)
+    second = rp.compare_plans(context, "urban", 20, **settings)
+
+    assert first["baseline"]["summary"]["palette"] == first["experimental"]["summary"]["palette"]
+    assert first["differences"] == second["differences"]
+    assert first["baseline"]["plan"].equals(second["baseline"]["plan"])
+    assert first["experimental"]["plan"].equals(second["experimental"]["plan"])
+    assert rp.CFG["spatial_diversity"] == solver_setting
+
+
 # ---- palettes --------------------------------------------------------------------------------------------------------
 def test_palette_respects_size_caps_and_sums_to_n():
     sp, S = make_species(12, genera=["A", "A", "A", "B", "B", "C", "D", "E", "F", "G", "H", "I"]), make_S()
