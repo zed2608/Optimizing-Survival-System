@@ -1,4 +1,4 @@
-// UX round 5 (B): the whole "I have species" walk with real clicks in a real browser, from step 1 to "Create plan", and the plan is created.
+// Planner flow: make one comparison, choose an allocation, record a reason, and save it as a plan.
 // Usage: node tests/browser/species_flow_e2e.mjs <width> <height> <base url> <out dir> <point|area>
 // The scratch server must serve the built dashboard and the API (public mode, a temporary state folder: it saves a plan). Needs Edge; nothing else.
 import { launch } from './cdp_lib.mjs'
@@ -60,10 +60,16 @@ await sleep(400)
 await ev(`document.querySelector('#nw-campaign-name').scrollIntoView({ block: 'start' })`)
 const counts = await ev(`document.querySelectorAll('.nw-counts input, input[inputmode="numeric"]').length`)
 await shot('5_plan_step')
-await ev(`document.querySelector('.nw-btn-go.nw-btn-wide:not([data-role])')?.scrollIntoView({ block: 'center' })`)
-const created = await clickText('/^Create plan$/', '.nw-btn-wide')
-const reason = await ev(`[...document.querySelectorAll('button')].filter((x) => /^Create plan$/.test(x.innerText.trim()) && x.disabled).map((x) => x.title || x.getAttribute('aria-describedby') || 'disabled').join('|')`)
-await must(`press Create plan in the Plan step (reason when off: ${reason})`, created)
+await ev(`document.querySelector('[data-tour="p-create"]')?.scrollIntoView({ block: 'center' })`)
+const compared = await clickText('/^Compare plans$/', '.nw-btn-wide')
+await must('compare baseline and experimental allocations', compared)
+let choicesReady = false
+for (let i = 0; i < 40 && !choicesReady; i++) { await sleep(1000); choicesReady = await ev(`document.querySelectorAll('.nw-comparison-card').length === 2`) }
+await must('both allocation options appear', choicesReady)
+await ev(`document.querySelector('input[name="plan-comparison-choice"][value="baseline"]').click()`)
+await ev(`(() => { const e=document.querySelector('#nw-comparison-reason'); const s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set; s.call(e,'Choose baseline for review.'); e.dispatchEvent(new Event('input',{bubbles:true})) })()`)
+const created = await clickText('/^Save selected plan$/', '[data-role="save-compared-plan"]')
+await must('save the selected allocation', created)
 let done = false
 for (let i = 0; i < 40 && !done; i++) { await sleep(1000); done = await ev(`/Blocks/.test(document.body.innerText) && /Hectares/.test(document.body.innerText) && !!document.querySelector('.nw-planhead')`) }
 await must('the plan result appears', done)

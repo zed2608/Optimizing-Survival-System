@@ -234,7 +234,7 @@ def _cap(species_df, blocks):
     return pal.block_table(species_df).capacity.to_numpy(dtype=float) if blocks else None
 
 
-def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, n_trees):
+def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, n_trees, spatial_diversity):
     """Blocks mode: the palette gave TREES per species; blocks per species = ceil(trees / capacity); the matching assigns BLOCKS one-to-one to squares (same solver, S >= 0.50 only,
     W = S x P). Squares whose W is practically equal are tied by their distance to the centre of the chosen area (weight 1e-6 in the cost), so that the blocks sit together.
     Per species the best squares get full blocks and the worst matched square holds the remainder."""
@@ -250,7 +250,7 @@ def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, pale
     dist = np.hypot(xy[:, 0] - centre[0], xy[:, 1] - centre[1])
     tb = dist / dist.max() if dist.max() > 0 else np.zeros(len(dist))
     spatial_report = None
-    if CFG["spatial_diversity"]:
+    if spatial_diversity:
         res, spatial_report = mt.assign_spatial(W, feas, blocks_q, xy, seed=seed, tiebreak=tb, method=method)
     else:
         fn = {"hungarian": mt.assign_hungarian, "greedy": mt.assign_greedy}[method]
@@ -335,7 +335,7 @@ def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, pale
 
 
 def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=None, method="hungarian", palette_cfg=None, species_ids=None, layout_mode=None, species_trees=None,
-              species_counts=None):
+              species_counts=None, spatial_diversity=None):
     """Palette + matching for one purpose and area. Returns (plan DataFrame, summary dict).
     species_ids (optional): plan with ONLY these species; the per-species and per-genus caps are relaxed to the minimum needed to place every sapling and the summary says so.
     layout_mode: "blocks" (default, CFG layout_mode): n_saplings is the number of TREES, shared out per species, planted in blocks (one block per 100 m square, species spacing);
@@ -345,6 +345,9 @@ def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=N
     blocks = (CFG["layout_mode"] if layout_mode is None else layout_mode) == "blocks"
     if (CFG["layout_mode"] if layout_mode is None else layout_mode) not in ("blocks", "points"):
         raise ValueError("layout_mode must be 'blocks' or 'points'")
+    if spatial_diversity is not None and not isinstance(spatial_diversity, bool):
+        raise ValueError("spatial_diversity must be true, false, or None")
+    use_spatial = CFG["spatial_diversity"] if spatial_diversity is None else spatial_diversity
     if purpose not in ctx.P:
         raise ValueError(f"purpose must be one of {sorted(ctx.P)}")
     explicit = bool(species_counts)
@@ -434,12 +437,12 @@ def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=N
     Sm, Pm = S_sel[:, members], P_sel[members]
     W, feas = mt.weights(Sm, Pm, mult=wm)
     if blocks:
-        plan_b, summary = _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, int(n_saplings))
+        plan_b, summary = _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, int(n_saplings), use_spatial)
         if explicit:
             summary["species_counts"] = counts_report(summary, species_counts, dict(zip(species_df.species_id.astype(int), species_df.common_name)))
         return plan_b, summary
     spatial_report = None
-    if CFG["spatial_diversity"]:
+    if use_spatial:
         xy_pts = ctx.sites.iloc[area_idx][["utm_e", "utm_n"]].to_numpy(dtype=float)
         res, spatial_report = mt.assign_spatial(W, feas, palette["quota"], xy_pts, seed=seed, method=method)
     else:
@@ -499,6 +502,58 @@ def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=N
     if explicit:
         summary["species_counts"] = counts_report(summary, species_counts, dict(zip(species_df.species_id.astype(int), species_df.common_name)))
     return plan, summary
+
+
+def allocation_differences(baseline, experimental):
+    """Compare allocations by stable grid ID, retaining the full rows needed to review each change."""
+    def rows_by_point(plan):
+        rows = {int(row["point_id"]): row for row in plan.to_dict(orient="records")}
+        if len(rows) != len(plan):
+            raise ValueError("An allocation contains duplicate point IDs and cannot be compared.")
+        return rows
+
+    before, after = rows_by_point(baseline), rows_by_point(experimental)
+    common = sorted(before.keys() & after.keys())
+    added_ids = sorted(after.keys() - before.keys())
+    removed_ids = sorted(before.keys() - after.keys())
+
+    def clean(row):
+        return {key: (None if pd.isna(value) else value.item() if isinstance(value, np.generic) else value) for key, value in row.items()}
+
+    def commitment(row):
+        trees = row.get("trees_planned")
+        return int(row["species_id"]), None if pd.isna(trees) else int(trees)
+
+    reassigned, unchanged = [], []
+    for point_id in common:
+        if commitment(before[point_id]) == commitment(after[point_id]):
+            unchanged.append(point_id)
+        else:
+            reassigned.append({"point_id": point_id, "baseline": clean(before[point_id]), "experimental": clean(after[point_id])})
+    return {
+        "added": [{"point_id": point_id, "experimental": clean(after[point_id])} for point_id in added_ids],
+        "removed": [{"point_id": point_id, "baseline": clean(before[point_id])} for point_id in removed_ids],
+        "reassigned": reassigned,
+        "unchanged": unchanged,
+        "counts": {"added": len(added_ids), "removed": len(removed_ids), "reassigned": len(reassigned), "unchanged": len(unchanged)},
+    }
+
+
+def compare_plans(ctx, purpose, n_saplings, **kwargs):
+    """Run a manuscript-aligned Hungarian baseline and the experimental spatial re-solve on identical inputs."""
+    if "method" in kwargs or "spatial_diversity" in kwargs:
+        raise ValueError("Comparison fixes the method to Hungarian and selects the spatial penalty internally.")
+    baseline, baseline_summary = make_plan(ctx, purpose, n_saplings, method="hungarian", spatial_diversity=False, **kwargs)
+    experimental, experimental_summary = make_plan(ctx, purpose, n_saplings, method="hungarian", spatial_diversity=True, **kwargs)
+    baseline_palette = [(int(row["species_id"]), int(row["quota"])) for row in baseline_summary["palette"]]
+    experimental_palette = [(int(row["species_id"]), int(row["quota"])) for row in experimental_summary["palette"]]
+    if baseline_palette != experimental_palette:
+        raise RuntimeError("The baseline and experimental runs produced different species quotas; comparison stopped.")
+    return {
+        "baseline": {"plan": baseline, "summary": baseline_summary},
+        "experimental": {"plan": experimental, "summary": experimental_summary},
+        "differences": allocation_differences(baseline, experimental),
+    }
 
 
 def rehab_block(plan):

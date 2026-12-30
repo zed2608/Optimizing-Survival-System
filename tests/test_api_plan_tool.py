@@ -203,6 +203,46 @@ def test_the_preview_reports_capacity_without_saving_anything(client):
     assert client.get("/plans").json()["total_saved"] == 0
 
 
+@pytest.mark.parametrize("layout", ["points", "blocks"])
+def test_comparison_is_repeatable_and_does_not_save_plans_or_field_events(client, data, layout):
+    body = {**BASE, "n_saplings": 20, "layout_mode": layout}
+    before = api_v2.sqlite3.connect(data.field_db)
+    before_events = before.execute("SELECT COUNT(*) FROM field_checks").fetchone()[0]
+    before.close()
+    spatial_setting = rp.CFG["spatial_diversity"]
+
+    first = client.post("/plan-event/compare", json=body)
+    second = client.post("/plan-event/compare", json=body)
+
+    assert first.status_code == second.status_code == 200
+    a, b = first.json(), second.json()
+    assert a["input_fingerprint"] == b["input_fingerprint"]
+    assert a["baseline"]["allocation"] == b["baseline"]["allocation"]
+    assert a["experimental"]["allocation"] == b["experimental"]["allocation"]
+    assert a["baseline"]["spatial_penalty_applied"] is False
+    assert a["experimental"]["spatial_penalty_applied"] is True
+    assert a["baseline"]["method"] == a["experimental"]["method"] == "hungarian"
+    assert a["context"]["layout_mode"] == layout
+    assert a["differences"]["counts"]["added"] + a["differences"]["counts"]["reassigned"] + a["differences"]["counts"]["unchanged"] == a["experimental"]["metrics"]["allocation_count"]
+    assert a["differences"]["counts"]["removed"] + a["differences"]["counts"]["reassigned"] + a["differences"]["counts"]["unchanged"] == a["baseline"]["metrics"]["allocation_count"]
+    assert "do not establish ecological or survival benefit" in a["difference_note"]
+    assert client.get("/plans").json()["total_saved"] == 0
+    after = api_v2.sqlite3.connect(data.field_db)
+    after_events = after.execute("SELECT COUNT(*) FROM field_checks").fetchone()[0]
+    after.close()
+    assert after_events == before_events
+    assert rp.CFG["spatial_diversity"] == spatial_setting
+
+
+def test_comparison_rejects_campaigns_and_infeasible_areas_without_saving(client):
+    campaign = client.post("/plan-event/compare", json={**BASE, "campaign": {"name": "Not saved"}})
+    assert campaign.status_code == 422 and "does not create or save campaigns" in campaign.json()["detail"]
+
+    infeasible = client.post("/plan-event/compare", json={**BASE, "zone": "Quarry Sub-Zone"})
+    assert infeasible.status_code == 400 and infeasible.json()["detail"]
+    assert client.get("/plans").json()["total_saved"] == 0
+
+
 def test_the_preview_says_when_the_dates_leave_no_species(client):
     j = client.post("/plan-event/preview", params={"start": "2026-10-05", "end": "2026-11-04", "season_filter": "only"}, json=BASE)
     assert j.status_code == 200 and j.json()["can_create"] is False and j.json()["reason"] == "no_species_in_season" and "out of season" in j.json()["message"]

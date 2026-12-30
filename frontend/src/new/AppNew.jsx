@@ -170,7 +170,11 @@ export default function AppNew() {
   const [toursOpen, setToursOpen] = useState(false)
   const [hasPlan, setHasPlan] = useState(false)
   const [planResult, setPlanResult] = useState(null) // the last plan created (it is also saved on the server)
-  const [creating, setCreating] = useState(false)
+  const [planComparison, setPlanComparison] = useState(null)
+  const [comparisonVariant, setComparisonVariant] = useState('')
+  const [comparisonReason, setComparisonReason] = useState('')
+  const [comparingPlans, setComparingPlans] = useState(false)
+  const [savingComparison, setSavingComparison] = useState(false)
   const [createError, setCreateError] = useState('')
   const [showPlan, setShowPlan] = useState(true) // the "Planned trees" layer
   const win = usePlantingWindow()
@@ -582,13 +586,13 @@ export default function AppNew() {
     : countsMode
     ? { purpose, species_counts: Object.fromEntries(countRows.map((r) => [r.id, Number(countText(counts, r.id))])), ...planAreaBody }
     : { purpose, n_saplings: nNum, ...planAreaBody }
+  const comparisonRequestKey = planBody ? JSON.stringify({ body: planBody, season: sq, fieldVersion }) : null
+  const comparisonStale = !!planComparison && (planComparison.requestKey !== comparisonRequestKey || planComparison.serverStale)
   const preview = usePost(`/plan-event/preview?${sq}`, planBody && nValid && planSpeciesOk && !win.error ? planBody : null)
   const planReason = !planArea
     ? 'Choose an area first'
     : !planSpeciesOk
     ? 'Choose species first'
-    : campaignName.trim() === ''
-    ? 'Lagyan ng pangalan ang plano'
     : win.error
     ? 'Fix the planting dates'
     : !nValid
@@ -601,6 +605,13 @@ export default function AppNew() {
     ? preview.data.reason === 'no_suitable_squares'
       ? 'No suitable squares here'
       : 'No species can be planted in these dates'
+    : ''
+  const saveComparisonReason = campaignName.trim() === ''
+    ? 'Add a campaign name before saving the selected plan'
+    : !comparisonVariant
+    ? 'Choose the baseline or experimental allocation'
+    : !comparisonReason.trim()
+    ? 'Write a reason for choosing this allocation'
     : ''
   // show a plan (just created, or opened from Campaign Logs): the result card, the planned trees on the map, and fit the map to them
   const showPlanResult = (r) => {
@@ -623,14 +634,37 @@ export default function AppNew() {
     showPlanResult(r)
     setTab('studio')
   }
-  const createPlan = async () => {
-    if (planReason || creating) return
-    setCreating(true)
+  const comparePlans = async () => {
+    if (planReason || !planBody || comparingPlans || savingComparison) return
+    const requestKey = comparisonRequestKey
+    setComparingPlans(true)
     setCreateError('')
     try {
-      const r = await apiPost(`/plan-event?${sq}`, { ...planBody, campaign: { name: campaignName.trim(), unit: campaignUnit.trim() } })
+      const r = await apiPost(`/plan-event/compare?${sq}`, planBody)
+      setPlanComparison({ data: r, requestKey, serverStale: false })
+      setComparisonVariant('')
+      setComparisonReason('')
+    } catch (e) {
+      setCreateError(e.message)
+      toast('error', tr('toast.planFailed', { msg: e.message }, lang))
+    } finally {
+      setComparingPlans(false)
+    }
+  }
+  const saveComparedPlan = async () => {
+    if (planReason || saveComparisonReason || comparisonStale || !planComparison || savingComparison) return
+    setSavingComparison(true)
+    setCreateError('')
+    try {
+      const request = { ...planBody, campaign: { name: campaignName.trim(), unit: campaignUnit.trim() } }
+      const r = await apiPost(`/plan-event/compare/save?${sq}`, {
+        request,
+        input_fingerprint: planComparison.data.input_fingerprint,
+        selected_variant: comparisonVariant,
+        decision_reason: comparisonReason.trim(),
+      })
       showPlanResult(r)
-      sparkBurst(document.querySelector('[data-role="create-plan"]'))
+      sparkBurst(document.querySelector('[data-role="save-compared-plan"]'))
       toast('success', tr('toast.planCreated', { name: campaignName.trim() }, lang))
       // the Plan step's own fields go back to their defaults once the plan is safely created (the result itself, and the rest of the sidebar - goal, purpose, dates,
       // species, area - stay as they are: only this one step's form is "used up" by a successful create)
@@ -638,15 +672,22 @@ export default function AppNew() {
       setCampaignUnit('')
       setNSaplings('100')
       setCounts({})
+      setPlanComparison(null)
+      setComparisonVariant('')
+      setComparisonReason('')
     } catch (e) {
       setCreateError(e.message)
+      if (e.status === 409) setPlanComparison((previous) => previous ? { ...previous, serverStale: true } : previous)
       toast('error', tr('toast.planFailed', { msg: e.message }, lang))
     } finally {
-      setCreating(false)
+      setSavingComparison(false)
     }
   }
   const anotherPlan = () => {
     setPlanResult(null)
+    setPlanComparison(null)
+    setComparisonVariant('')
+    setComparisonReason('')
     setFocusIds(new Set())
     setCreateError('')
     setPanelTab('main')
@@ -1230,7 +1271,7 @@ export default function AppNew() {
           summary={`${campaignName.trim() || 'No name yet'} · ${planTotal} trees${planResult ? ' · created' : ''}`}
           open={openStep === 'plan'}
           onToggle={() => toggleStep('plan')}
-          help="Creates a saved planting plan from the area, dates and species you chose in the steps above."
+          help="Compare the two allocations, choose one, record why, and save it as a campaign."
         >
           <PlanStep
             name={campaignName}
@@ -1255,9 +1296,19 @@ export default function AppNew() {
             windowText={`${formatRange(win.applied.start, win.applied.end)} · ${onlySeason ? 'only species for your dates' : 'all species'}`}
             preview={preview}
             reason={planReason}
-            onCreate={createPlan}
-            creating={creating}
-            createError={createError}
+            saveReason={saveComparisonReason}
+            onCompare={comparePlans}
+            comparing={comparingPlans}
+            comparison={planComparison}
+            comparisonStale={comparisonStale}
+            selectedVariant={comparisonVariant}
+            onSelectVariant={setComparisonVariant}
+            decisionReason={comparisonReason}
+            onDecisionReason={setComparisonReason}
+            onSaveComparison={saveComparedPlan}
+            savingComparison={savingComparison}
+            canSaveComparison={!saveComparisonReason && !planReason && nValid && planSpeciesOk}
+            comparisonError={createError}
             result={planResult}
             onAnother={anotherPlan}
             seasonNoticeProps={sInfo ? { kept, total: sInfo.species_total, start: win.applied.start, end: win.applied.end, onShowAll: showAllSpecies, onChangeDates: changeDates } : null}
