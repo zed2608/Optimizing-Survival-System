@@ -684,7 +684,7 @@ Short advice from the MAO interview, shown on a species card and marked Provisio
 
 **How do I make a plan?**
 
-Work down the five steps on the left: Goal, Purpose, Planting window, Species or Area, and Plan. In step 5, name the campaign, say how many trees, and press Create plan.
+Work down the five steps on the left: Goal, Purpose, Planting window, Species or Area, and Plan. In step 5, name the campaign and set the tree count, then run the comparison. Inspect both options, choose one, give a reason, and save it.
 
 **How do I choose the number of trees for each species?**
 

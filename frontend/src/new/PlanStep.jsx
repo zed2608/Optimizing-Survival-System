@@ -3,6 +3,7 @@ import HelpTip from './HelpTip.jsx'
 import { plainWarning } from './plainWords.js'
 import SeasonNotice from './SeasonNotice.jsx'
 import Callout from './ui/Callout.jsx'
+import PlanComparison from './PlanComparison.jsx'
 
 const PRESETS = [50, 100, 300, 500]
 
@@ -10,6 +11,7 @@ const PRESETS = [50, 100, 300, 500]
 // the capacity message, and the one primary button.
 export default function PlanStep({
   name, onName, unit, onUnit, n, onN, nValid, areaLabel, areaSplit = null, modeLabel, windowText, preview, reason, onCreate, creating, createError, result, onAnother, seasonNoticeProps,
+  comparison = null, comparisonVariant = 'baseline_hungarian', onComparisonVariant, decisionReason = '', onDecisionReason, onSaveComparison, savingComparison = false, onShowChanged,
   countsMode = false, countRows = [], counts = {}, onCount, areaMode = false, ownSpecies = false, onOwnSpecies, onAutoMix, picker = null,
 }) {
   const p = preview.status === 'ok' ? preview.data : null
@@ -114,19 +116,20 @@ export default function PlanStep({
       )}
       {p && !p.can_create && p.reason === 'no_suitable_squares' && <Callout tone="error">{plainWarning(p.message)}</Callout>}
 
-      <button type="button" className="nw-btn nw-btn-go nw-btn-wide" disabled={!!reason || creating} onClick={onCreate} data-role="create-plan" data-tour="p-create" data-tour-unsafe>
-        {creating ? 'Creating…' : 'Create plan'}
-      </button>
-      {reason && (
-        <p className="nw-hint" role="status" id="nw-plan-reason">
-          {reason}
-        </p>
-      )}
-      {createError && (
-        <Callout tone="error" role="alert">
-          {plainWarning(createError)}
-        </Callout>
-      )}
+      <PlanComparison
+        comparison={comparison}
+        variant={comparisonVariant}
+        onVariant={onComparisonVariant}
+        reason={decisionReason}
+        onReason={onDecisionReason}
+        onCompare={onCreate}
+        onSave={onSaveComparison}
+        onShowChanged={onShowChanged}
+        disabledReason={reason}
+        comparing={creating}
+        saving={savingComparison}
+        error={createError ? plainWarning(createError) : ''}
+      />
       {result && (
         <Callout
           tone={placed < requested ? 'warning' : 'success'}

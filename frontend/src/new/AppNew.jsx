@@ -170,6 +170,10 @@ export default function AppNew() {
   const [toursOpen, setToursOpen] = useState(false)
   const [hasPlan, setHasPlan] = useState(false)
   const [planResult, setPlanResult] = useState(null) // the last plan created (it is also saved on the server)
+  const [comparisonState, setComparisonState] = useState(null)
+  const [comparisonVariant, setComparisonVariant] = useState('baseline_hungarian')
+  const [decisionReason, setDecisionReason] = useState('')
+  const [savingComparison, setSavingComparison] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [showPlan, setShowPlan] = useState(true) // the "Planned trees" layer
@@ -582,6 +586,8 @@ export default function AppNew() {
     : countsMode
     ? { purpose, species_counts: Object.fromEntries(countRows.map((r) => [r.id, Number(countText(counts, r.id))])), ...planAreaBody }
     : { purpose, n_saplings: nNum, ...planAreaBody }
+  const comparisonKey = JSON.stringify({ planBody, campaignName, campaignUnit, sq })
+  const comparison = comparisonState?.key === comparisonKey ? comparisonState.result : null
   const preview = usePost(`/plan-event/preview?${sq}`, planBody && nValid && planSpeciesOk && !win.error ? planBody : null)
   const planReason = !planArea
     ? 'Choose an area first'
@@ -604,6 +610,7 @@ export default function AppNew() {
     : ''
   // show a plan (just created, or opened from Campaign Logs): the result card, the planned trees on the map, and fit the map to them
   const showPlanResult = (r) => {
+    setComparisonState(null)
     setPlanResult(r)
     setFocusIds(new Set())
     setShowPlan(true)
@@ -628,41 +635,82 @@ export default function AppNew() {
     setCreating(true)
     setCreateError('')
     try {
-      const r = await apiPost(`/plan-event?${sq}`, { ...planBody, campaign: { name: campaignName.trim(), unit: campaignUnit.trim() } })
-      showPlanResult(r)
-      sparkBurst(document.querySelector('[data-role="create-plan"]'))
+      const result = await apiPost(`/plan-event/compare?${sq}`, { ...planBody, campaign: { name: campaignName.trim(), unit: campaignUnit.trim() } })
+      setPlanResult(null)
+      setComparisonState({ key: comparisonKey, result })
+      setComparisonVariant('baseline_hungarian')
+      setDecisionReason('')
+      setFocusIds(new Set())
+      setShowPlan(true)
+      const points = result.variants.baseline_hungarian.allocation
+      if (points.length) {
+        const lons = points.map((item) => item.lon)
+        const lats = points.map((item) => item.lat)
+        setFitTarget({ bbox: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)] })
+      }
+    } catch (e) {
+      setCreateError(e.message)
+      toast('error', `Comparison failed: ${e.message}`)
+    } finally {
+      setCreating(false)
+    }
+  }
+  const saveComparison = async () => {
+    if (!comparison || decisionReason.trim().length < 3 || savingComparison) return
+    setSavingComparison(true)
+    setCreateError('')
+    try {
+      const result = await apiPost(`/plan-event/compare/${encodeURIComponent(comparison.comparison_id)}/save?${sq}`, {
+        variant: comparisonVariant,
+        decision_reason: decisionReason.trim(),
+      })
+      showPlanResult(result)
+      sparkBurst(document.querySelector('[data-role="save-comparison"]'))
       toast('success', tr('toast.planCreated', { name: campaignName.trim() }, lang))
-      // the Plan step's own fields go back to their defaults once the plan is safely created (the result itself, and the rest of the sidebar - goal, purpose, dates,
-      // species, area - stay as they are: only this one step's form is "used up" by a successful create)
       setCampaignName('')
       setCampaignUnit('')
       setNSaplings('100')
       setCounts({})
     } catch (e) {
       setCreateError(e.message)
-      toast('error', tr('toast.planFailed', { msg: e.message }, lang))
+      if (e.status === 409 || e.status === 404) setComparisonState(null)
+      toast('error', `Could not save the selected plan: ${e.message}`)
     } finally {
-      setCreating(false)
+      setSavingComparison(false)
     }
+  }
+  const showComparisonChanges = (items) => {
+    if (!items.length) return
+    setFocusIds(new Set(items.map((item) => item.point_id)))
+    setShowPlan(true)
+    const lons = items.map((item) => item.lon)
+    const lats = items.map((item) => item.lat)
+    const pad = 0.0015
+    setFitTarget({ bbox: [Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad] })
   }
   const anotherPlan = () => {
     setPlanResult(null)
+    setComparisonState(null)
     setFocusIds(new Set())
     setCreateError('')
     setPanelTab('main')
     setOpenStep('plan')
   }
+  const displayedPlan = useMemo(
+    () => comparison ? { ...comparison.variants[comparisonVariant], plan: comparison.variants[comparisonVariant].allocation } : planResult,
+    [comparison, comparisonVariant, planResult],
+  )
   const planSpecies = useMemo(() => {
     const m = new Map()
-    if (planResult) {
-      planResult.palette.filter((p) => p.placed > 0).forEach((p, k) => {
-        const it = planResult.plan.find((x) => x.species_id === p.species_id)
+    if (displayedPlan) {
+      displayedPlan.palette.filter((p) => p.placed > 0).forEach((p, k) => {
+        const it = displayedPlan.plan.find((x) => x.species_id === p.species_id)
         m.set(p.species_id, { kind: k, code: it?.species_code ?? '???', common_name: p.species, count: p.placed, blocks: p.blocks_placed ?? null, species_id: p.species_id })
       })
     }
     return m
-  }, [planResult])
-  const planItems = useMemo(() => (planResult ? planResult.plan.map((it) => ({ lon: it.lon, lat: it.lat, kind: planSpecies.get(it.species_id)?.kind ?? 0, code: it.species_code, barangay: it.barangay_display, unconfirmed: it.flags.includes('zoning_unconfirmed'), focus: focusIds.has(it.point_id), ...(it.trees_planned != null ? { trees: it.trees_planned } : {}) })) : null), [planResult, planSpecies, focusIds])
+  }, [displayedPlan])
+  const planItems = useMemo(() => (displayedPlan ? displayedPlan.plan.map((it) => ({ lon: it.lon, lat: it.lat, kind: planSpecies.get(it.species_id)?.kind ?? 0, code: it.species_code, barangay: it.barangay_display, unconfirmed: it.flags.includes('zoning_unconfirmed'), focus: focusIds.has(it.point_id), ...(it.trees_planned != null ? { trees: it.trees_planned } : {}) })) : null), [displayedPlan, planSpecies, focusIds])
   const planBlock = useMemo(() => {
     if (!planResult || planResult.layout_mode !== 'blocks' || !pointId) return null
     const item = planResult.plan.find((x) => x.point_id === pointId)
@@ -682,13 +730,13 @@ export default function AppNew() {
   const nPlanUnconfirmed = useMemo(() => (planItems ? planItems.filter((x) => x.unconfirmed).length : 0), [planItems])
   const planLabeler = useMemo(
     () =>
-      planResult
+      displayedPlan
         ? (i) => {
-            const it = planResult.plan[i]
+            const it = displayedPlan.plan[i]
             return [`${it.point_ref} · ${it.species}`, ...(it.trees_planned != null ? [`${it.trees_planned} trees · ${it.rows} rows of ${it.trees_per_row} · ${it.spacing_m} m apart`] : []), view === 'full' ? `S ${pct(it.S)} · P ${pct(it.P)} · W ${pct(it.W)}` : `Overall match ${matchText(it.W)}`, `Barangay: ${it.barangay_display || 'outside the barangay outlines'}`, it.flags.includes('zoning_unconfirmed') ? 'Zoning: not on the zoning map (not confirmed)' : `Zone: ${it.zone}`]
           }
         : null,
-    [planResult, view],
+    [displayedPlan, view],
   )
   const planWeatherLoc = useMemo(
     () => (planResult && planResult.plan.length ? { lat: planResult.plan.reduce((a, x) => a + x.lat, 0) / planResult.plan.length, lon: planResult.plan.reduce((a, x) => a + x.lon, 0) / planResult.plan.length, label: `The middle of the plan (${planResult.campaign?.name ?? planResult.plan_id})` } : null),
@@ -970,7 +1018,7 @@ export default function AppNew() {
 
       {showGround && <GroundLegend data={landcover.status === 'ok' ? landcover.data : null} onHide={() => setShowGround(false)} />}
 
-      {planResult && <PlanLegend species={[...planSpecies.values()]} visible={showPlan} nUnconfirmed={nPlanUnconfirmed} blocks={planResult.layout_mode === 'blocks'} />}
+      {displayedPlan && <PlanLegend species={[...planSpecies.values()]} visible={showPlan} nUnconfirmed={nPlanUnconfirmed} blocks={displayedPlan.layout_mode === 'blocks'} />}
 
       {/* TOP GLASS NAVIGATION BAR (look copied from the earlier dashboard) */}
       <header className="nw-topbar">
@@ -1260,6 +1308,14 @@ export default function AppNew() {
             createError={createError}
             result={planResult}
             onAnother={anotherPlan}
+            comparison={comparison}
+            comparisonVariant={comparisonVariant}
+            onComparisonVariant={setComparisonVariant}
+            decisionReason={decisionReason}
+            onDecisionReason={setDecisionReason}
+            onSaveComparison={saveComparison}
+            savingComparison={savingComparison}
+            onShowChanged={showComparisonChanges}
             seasonNoticeProps={sInfo ? { kept, total: sInfo.species_total, start: win.applied.start, end: win.applied.end, onShowAll: showAllSpecies, onChangeDates: changeDates } : null}
           />
         </SidebarStep>

@@ -212,6 +212,54 @@ def test_the_preview_says_when_the_dates_leave_no_species(client):
     assert client.post("/plan-event/preview", json={**BASE, "species_ids": [9999]}).status_code == 404
 
 
+def test_comparison_is_repeatable_and_does_not_save_plans_or_field_events(client, data):
+    body = {**BASE, "layout_mode": "blocks", "campaign": {"name": "Comparison fixture", "unit": "MENRO"}}
+    first = client.post("/plan-event/compare", json=body)
+    second = client.post("/plan-event/compare", json=body)
+    assert first.status_code == second.status_code == 200
+    a, b = first.json(), second.json()
+    assert a["variants"]["baseline_hungarian"]["allocation"] == b["variants"]["baseline_hungarian"]["allocation"]
+    assert a["variants"]["spatial_experimental"]["allocation"] == b["variants"]["spatial_experimental"]["allocation"]
+    assert a["variants"]["baseline_hungarian"]["metrics"]["requested"] == 60
+    assert a["variants"]["baseline_hungarian"]["metrics"]["assigned"] <= 60
+    assert client.get("/plans").json()["total_saved"] == 0
+    assert api_v2.fv.n_events(data.field_db) == 0
+
+
+def test_comparison_save_uses_the_selected_allocation_and_retries_idempotently(client, data):
+    body = {**BASE, "layout_mode": "blocks", "campaign": {"name": "Chosen scenario", "unit": "MENRO"}}
+    comparison = client.post("/plan-event/compare", json=body).json()
+    selected = comparison["variants"]["spatial_experimental"]["allocation"]
+    choice = {"variant": "spatial_experimental", "decision_reason": "Better spatial separation for review"}
+    path = f"/plan-event/compare/{comparison['comparison_id']}/save"
+    saved = client.post(path, json=choice)
+    assert saved.status_code == 200
+    result = saved.json()
+    assert pair_set(result) == [(item["point_id"], item["species_id"]) for item in selected]
+    assert [(item["point_id"], item["trees_planned"]) for item in result["plan"]] == [(item["point_id"], item["trees_planned"]) for item in selected]
+    summary_path = Path(data.work) / "plans" / f"{result['plan_id']}_summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert summary["comparison_decision"]["selected_variant"] == "spatial_experimental"
+    assert summary["comparison_decision"]["decision_reason"] == choice["decision_reason"]
+    retried = client.post(path, json=choice)
+    assert retried.status_code == 200 and retried.json()["plan_id"] == result["plan_id"]
+    assert client.get("/plans").json()["total_saved"] == 1
+
+
+def test_comparison_refuses_to_save_after_the_field_snapshot_changes(client, data):
+    body = {**BASE, "campaign": {"name": "Stale snapshot"}}
+    comparison = client.post("/plan-event/compare", json=body).json()
+    point_id = comparison["variants"]["baseline_hungarian"]["allocation"][0]["point_id"]
+    checked = client.post("/field-checks", json={"point_id": point_id, "status": "verified_plantable", "observer": "Ana"})
+    assert checked.status_code == 201
+    saved = client.post(
+        f"/plan-event/compare/{comparison['comparison_id']}/save",
+        json={"variant": "baseline_hungarian", "decision_reason": "Use the baseline"},
+    )
+    assert saved.status_code == 409 and "snapshot changed" in saved.json()["detail"]
+    assert client.get("/plans").json()["total_saved"] == 0
+
+
 def test_plan_ids_are_still_validated_strictly(client):
     for bad in ("..%2Fx", "a b", "plan%00x"):
         assert client.get(f"/plans/{bad}").status_code in (400, 404, 422)

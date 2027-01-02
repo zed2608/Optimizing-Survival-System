@@ -10,7 +10,7 @@ Palette and matching come from pipeline/palettes.py, pipeline/matching.py and pi
 Every value shown carries its source id, URL and rank where one exists (resolved from species_sources); inputs that come from a
 file rather than a cited source (site elevation, slope, soil code) say which file.
 """
-import dataclasses, hashlib, json, logging, math, os, re, sqlite3, sys, tempfile, threading, time, unicodedata, urllib.parse, urllib.request, zipfile
+import copy, dataclasses, hashlib, json, logging, math, os, re, secrets, sqlite3, sys, tempfile, threading, time, unicodedata, urllib.parse, urllib.request, zipfile
 from collections import OrderedDict
 from datetime import date, datetime, timedelta
 from contextlib import asynccontextmanager
@@ -2015,6 +2015,19 @@ class PlanRequest(BaseModel):
         return self
 
 
+class PlanComparisonSaveRequest(BaseModel):
+    variant: Literal["baseline_hungarian", "spatial_experimental"]
+    decision_reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("decision_reason")
+    @classmethod
+    def _decision_reason(cls, value):
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("Write at least 3 characters explaining why this plan was selected")
+        return value
+
+
 SQUARE_HALF_M = 50.0           # half the side of a grid square (the squares are 100 m)
 METRES_PER_DEGREE = 111320.0   # about, for the small box of a square; only used when a drawn area holds no square centre
 
@@ -2151,6 +2164,49 @@ def render_plan(d, plan, summary, plan_id=None, extra=None):
 # saved plans: the plan CSV and its summary JSON live in <work>/plans exactly as pipeline/run_plan.py writes them
 # ---------------------------------------------------------------------------------------------------------------------
 PLAN_ID_RE = re.compile(r"[A-Za-z0-9_-]+")
+PLAN_COMPARISONS = OrderedDict()
+PLAN_COMPARISONS_LOCK = threading.Lock()
+PLAN_COMPARISON_TTL_S = 1800
+PLAN_COMPARISON_LIMIT = 24
+
+
+def comparison_fingerprint(d, req, season):
+    """Fingerprint every request input and mutable data snapshot used by the two allocation runs."""
+    score_path = Path(d.ctx.scores_path)
+    score_stat = score_path.stat() if score_path.exists() else None
+    release_path = ROOT / d.cfg["data_dir"] / "dataset_release.txt"
+    release_hash = hashlib.sha256(release_path.read_bytes()).hexdigest() if release_path.is_file() else None
+    current_fields = sorted(
+        (int(pid), value.get("status"), value.get("reason"), value.get("trees_planted"), value.get("observer"), value.get("observed_at"))
+        for pid, value in d.field_current.items()
+    )
+    payload = {
+        "request": req.model_dump(mode="json"),
+        "season": None if season is None else {
+            "start": season.start.isoformat(), "end": season.end.isoformat(), "filter": season.filter,
+            "months": list(season.months),
+        },
+        "field_checks": current_fields,
+        "field_excluded": sorted(int(pid) for pid in d.field_ex_ids),
+        "field_exclude_not_plantable": bool(d.cfg["field_exclude_not_plantable"]),
+        "include_unzoned": bool(getattr(d, "include_unzoned", True)),
+        "zoning_on": bool(getattr(d, "zoning_on", True)),
+        "score_source": [getattr(d.ctx, "s_source", None), getattr(d.ctx, "s_requested", None), getattr(d.ctx, "s_warning", None)],
+        "score_file": None if score_stat is None else [score_stat.st_size, score_stat.st_mtime_ns],
+        "dataset_release_sha256": release_hash,
+        "work": str(d.work.resolve()),
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def expire_plan_comparisons(now=None):
+    now = time.time() if now is None else now
+    expired = [key for key, value in PLAN_COMPARISONS.items() if now - value["created_at"] > PLAN_COMPARISON_TTL_S]
+    for key in expired:
+        PLAN_COMPARISONS.pop(key, None)
+    while len(PLAN_COMPARISONS) > PLAN_COMPARISON_LIMIT:
+        PLAN_COMPARISONS.popitem(last=False)
 
 
 def valid_plan_id(plan_id, max_len=None):
@@ -2345,7 +2401,7 @@ def request_snapshot(d, req, season, layout, seed):
             "season_filter": season.filter if season else None, "include_unzoned": bool(d.zoning_on)}
 
 
-def create_plan(d, req, season, sc, seed, layout, species_trees=None, topup=None):
+def create_plan(d, req, season, sc, seed, layout, species_trees=None, topup=None, computed=None, decision=None, save=True):
     """Make, complete and save one plan (POST /plan-event and POST /plans/{id}/top-up). topup = {parent_plan_id, ...} marks a top-up plan."""
     sub = sc.sub
     counts = getattr(req, "species_counts", None) or None
@@ -2355,11 +2411,14 @@ def create_plan(d, req, season, sc, seed, layout, species_trees=None, topup=None
             who = ", ".join(names.get(i, str(i)) for i in sc.removed)
             raise HTTPException(400, f"{who} {'is' if len(sc.removed) == 1 else 'are'} outside the best months for these dates, so the tree counts cannot be placed. "
                                      "Change the dates, take the species out, or turn off 'Only species for my dates'.")
-    try:
-        plan, summary = rp.make_plan(sub, req.purpose, req.n_saplings, zone=req.zone, seed=seed, species_ids=sc.ids_kept, layout_mode=layout, species_trees=species_trees,
-                                     species_counts=counts)
-    except ValueError as ex:
-        raise HTTPException(400, f"{ex}" + (" (the zone has no legal points inside the polygon)" if req.zone and req.polygon is not None else ""))
+    if computed is not None:
+        plan, summary = computed[0].copy(), copy.deepcopy(computed[1])
+    else:
+        try:
+            plan, summary = rp.make_plan(sub, req.purpose, req.n_saplings, zone=req.zone, seed=seed, species_ids=sc.ids_kept, layout_mode=layout, species_trees=species_trees,
+                                         species_counts=counts)
+        except ValueError as ex:
+            raise HTTPException(400, f"{ex}" + (" (the zone has no legal points inside the polygon)" if req.zone and req.polygon is not None else ""))
     if not summary["palette"]:
         if sc.ids_req:
             raise HTTPException(400, "None of your chosen species can be planted in this area (no planting square has a suitability of 0.50 or more for them, or they share no "
@@ -2388,12 +2447,16 @@ def create_plan(d, req, season, sc, seed, layout, species_trees=None, topup=None
         summary["topup"] = {k: v for k, v in topup.items() if k != "parent_plan_id"}
         summary["palette_warnings"] = []                               # the species mix of a top-up is fixed by what was lost, so the usual diversity notes do not apply
         summary.pop("species_selection", None)
+    if decision is not None:
+        summary["comparison_decision"] = decision
     plan = field_flags_for_plan(d, plan)
     if getattr(d, "hab", None):                                        # planting window touches Jul-Sep: the Habagat multiplier was applied to the squares of the Habagat barangays
         plan, n_hab = habagat_flags_for_plan(d, plan)
         summary["habagat"] = {**d.hab, "affected_trees": n_hab}
         if n_hab:
             summary["palette_warnings"] = list(summary.get("palette_warnings", [])) + [sr.HABAGAT_WARNING]
+    if not save:
+        return render_plan(d, plan, summary, None, {"saved": False, "preview_only": True})
     plan_id, f, sj = save_plan(d, req.purpose, plan, summary)
     return render_plan(d, plan, summary, plan_id,
                        {"saved": {"plan_csv": f.name, "summary_json": sj.name, "folder": f"{d.cfg['data_dir']}/{rp.CFG['plans_dir']}"},
@@ -2407,6 +2470,162 @@ def plan_event(req: PlanRequest, q_season=Depends(season_q), d=Depends(HD)):
     layout = req.layout_mode or d.cfg["layout_mode"]
     sc = plan_scope(d, req, q_season, strict=True)
     return create_plan(d, req, q_season, sc, seed, layout)
+
+
+def comparison_metrics(rendered, radius_m):
+    plan = rendered["plan"]
+    xy = np.asarray([[it["utm_e"], it["utm_n"]] for it in plan], dtype=float).reshape((-1, 2))
+    species_idx = np.asarray([it["species_id"] for it in plan], dtype=int)
+    neighbors = mt.spatial_cluster_counts(xy, np.arange(len(plan)), species_idx, radius_m) if len(plan) else np.zeros(0, dtype=int)
+    summary = rendered["summary"]
+    requested = int(summary["n_saplings_requested"])
+    assigned = int(summary["saplings_placed"])
+    return {
+        "total_W": float(summary.get("total_W", 0.0)),
+        "mean_W": summary.get("mean_W"),
+        "requested": requested,
+        "assigned": assigned,
+        "unassigned": max(0, requested - assigned),
+        "blocks": len(plan) if rendered["layout_mode"] == "blocks" else None,
+        "coverage_pct": round(100 * assigned / requested, 2) if requested else 0.0,
+        "same_species_clustered_blocks": int((neighbors > 0).sum()),
+        "cluster_radius_m": float(radius_m),
+    }
+
+
+def comparison_changes(baseline, spatial, limit=200):
+    before = {int(it["point_id"]): it for it in baseline["allocation"]}
+    after = {int(it["point_id"]): it for it in spatial["allocation"]}
+    changed = []
+    for point_id in sorted(before.keys() | after.keys()):
+        left, right = before.get(point_id), after.get(point_id)
+        if left is not None and right is not None and left["species_id"] == right["species_id"] and left.get("trees_planned") == right.get("trees_planned"):
+            continue
+        if left is None:
+            status = "added"
+        elif right is None:
+            status = "removed"
+        else:
+            status = "reassigned"
+        item = right or left
+        changed.append({
+            "point_id": point_id,
+            "status": status,
+            "lon": item["lon"],
+            "lat": item["lat"],
+            "baseline": None if left is None else {k: left.get(k) for k in ("species", "species_id", "trees_planned", "S", "P", "W", "zone", "flags", "block_ref", "point_ref")},
+            "spatial": None if right is None else {k: right.get(k) for k in ("species", "species_id", "trees_planned", "S", "P", "W", "zone", "flags", "block_ref", "point_ref")},
+        })
+    return changed
+
+
+@app.post("/plan-event/compare")
+def plan_compare(req: PlanRequest, q_season=Depends(season_q), d=Depends(HD)):
+    """Run baseline Hungarian and experimental spatial matching on one frozen input; never write a plan or field event."""
+    if req.campaign is None:
+        raise HTTPException(422, "A campaign name is required to compare planting plans.")
+    seed = d.cfg["default_seed"] if req.seed is None else req.seed
+    layout = req.layout_mode or d.cfg["layout_mode"]
+    sc = plan_scope(d, req, q_season, strict=True)
+    variants = {}
+    retained = {}
+    for key, use_spatial in (("baseline_hungarian", False), ("spatial_experimental", True)):
+        try:
+            plan, summary = rp.make_plan(
+                sc.sub, req.purpose, req.n_saplings, zone=req.zone, seed=seed, species_ids=sc.ids_kept, layout_mode=layout,
+                species_counts=getattr(req, "species_counts", None) or None, spatial_diversity=use_spatial,
+            )
+        except ValueError as ex:
+            raise HTTPException(400, str(ex) + (" (the zone has no legal points inside the polygon)" if req.zone and req.polygon is not None else ""))
+        raw = (plan.copy(), copy.deepcopy(summary))
+        rendered = create_plan(d, req, q_season, sc, seed, layout, computed=raw, save=False)
+        retained[key] = raw
+        variants[key] = {
+            "label": "Baseline Hungarian" if not use_spatial else "Spatial adjustment (experimental)",
+            "allocation": rendered["plan"],
+            "layout_mode": rendered["layout_mode"],
+            "metrics": comparison_metrics(rendered, mt.CFG["cluster_radius_m"]),
+            "palette": rendered["palette"],
+            "summary": rendered["summary"],
+        }
+    changed = comparison_changes(variants["baseline_hungarian"], variants["spatial_experimental"])
+    fingerprint = comparison_fingerprint(d, req, q_season)
+    comparison_id = secrets.token_urlsafe(24)
+    created_at = time.time()
+    with PLAN_COMPARISONS_LOCK:
+        expire_plan_comparisons(created_at)
+        PLAN_COMPARISONS[comparison_id] = {
+            "created_at": created_at,
+            "fingerprint": fingerprint,
+            "request": req,
+            "variants": retained,
+            "saving": False,
+            "saved_result": None,
+            "saved_choice": None,
+        }
+        expire_plan_comparisons(created_at)
+    return {
+        "comparison_id": comparison_id,
+        "input_fingerprint": fingerprint,
+        "expires_in_seconds": PLAN_COMPARISON_TTL_S,
+        "save_requires_unchanged_inputs": True,
+        "baseline_method": "Hungarian assignment without the spatial-diversity penalty",
+        "experimental_method": "The same Hungarian assignment with the current bounded spatial-diversity penalty",
+        "variants": variants,
+        "changed_count": len(changed),
+        "changed_blocks": changed[:200],
+        "changed_blocks_truncated": len(changed) > 200,
+    }
+
+
+@app.post("/plan-event/compare/{comparison_id}/save")
+def plan_compare_save(comparison_id: str, choice: PlanComparisonSaveRequest, q_season=Depends(season_q), d=Depends(HD)):
+    """Save exactly one allocation from a still-current comparison; repeated identical saves are idempotent."""
+    with PLAN_COMPARISONS_LOCK:
+        expire_plan_comparisons()
+        record = PLAN_COMPARISONS.get(comparison_id)
+        if record is None:
+            raise HTTPException(404, "This comparison expired or is no longer available. Run the comparison again.")
+        if record["saved_result"] is not None:
+            if record["saved_choice"] != {"variant": choice.variant, "decision_reason": choice.decision_reason}:
+                raise HTTPException(409, "This comparison already saved a different choice.")
+            return record["saved_result"]
+        if record["saving"]:
+            raise HTTPException(409, "This comparison is already being saved. Wait for that save to finish.")
+        request = record["request"]
+        if comparison_fingerprint(d, request, q_season) != record["fingerprint"]:
+            raise HTTPException(409, "The data or field-check snapshot changed after this comparison. Run the comparison again before saving.")
+        record["saving"] = True
+        computed = record["variants"][choice.variant]
+        fingerprint = record["fingerprint"]
+        created_at = record["created_at"]
+    try:
+        sc = plan_scope(d, request, q_season, strict=True)
+        seed = d.cfg["default_seed"] if request.seed is None else request.seed
+        layout = request.layout_mode or d.cfg["layout_mode"]
+        decision = {
+            "comparison_id": comparison_id,
+            "selected_variant": choice.variant,
+            "decision_reason": choice.decision_reason,
+            "input_fingerprint": fingerprint,
+            "compared_at": datetime.fromtimestamp(created_at).isoformat(timespec="seconds"),
+            "baseline_method": "hungarian_without_spatial_penalty",
+            "experimental_method": "hungarian_with_spatial_penalty",
+        }
+        result = create_plan(d, request, q_season, sc, seed, layout, computed=computed, decision=decision)
+    except Exception:
+        with PLAN_COMPARISONS_LOCK:
+            current = PLAN_COMPARISONS.get(comparison_id)
+            if current is not None:
+                current["saving"] = False
+        raise
+    with PLAN_COMPARISONS_LOCK:
+        current = PLAN_COMPARISONS.get(comparison_id)
+        if current is not None:
+            current["saving"] = False
+            current["saved_result"] = result
+            current["saved_choice"] = {"variant": choice.variant, "decision_reason": choice.decision_reason}
+    return result
 
 
 @app.get("/plans")

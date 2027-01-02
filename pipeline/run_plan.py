@@ -234,7 +234,7 @@ def _cap(species_df, blocks):
     return pal.block_table(species_df).capacity.to_numpy(dtype=float) if blocks else None
 
 
-def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, n_trees):
+def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, n_trees, spatial_diversity):
     """Blocks mode: the palette gave TREES per species; blocks per species = ceil(trees / capacity); the matching assigns BLOCKS one-to-one to squares (same solver, S >= 0.50 only,
     W = S x P). Squares whose W is practically equal are tied by their distance to the centre of the chosen area (weight 1e-6 in the cost), so that the blocks sit together.
     Per species the best squares get full blocks and the worst matched square holds the remainder."""
@@ -250,7 +250,7 @@ def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, pale
     dist = np.hypot(xy[:, 0] - centre[0], xy[:, 1] - centre[1])
     tb = dist / dist.max() if dist.max() > 0 else np.zeros(len(dist))
     spatial_report = None
-    if CFG["spatial_diversity"]:
+    if spatial_diversity:
         res, spatial_report = mt.assign_spatial(W, feas, blocks_q, xy, seed=seed, tiebreak=tb, method=method)
     else:
         fn = {"hungarian": mt.assign_hungarian, "greedy": mt.assign_greedy}[method]
@@ -335,12 +335,13 @@ def _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, pale
 
 
 def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=None, method="hungarian", palette_cfg=None, species_ids=None, layout_mode=None, species_trees=None,
-              species_counts=None):
+              species_counts=None, spatial_diversity=None):
     """Palette + matching for one purpose and area. Returns (plan DataFrame, summary dict).
     species_ids (optional): plan with ONLY these species; the per-species and per-genus caps are relaxed to the minimum needed to place every sapling and the summary says so.
     layout_mode: "blocks" (default, CFG layout_mode): n_saplings is the number of TREES, shared out per species, planted in blocks (one block per 100 m square, species spacing);
     "points": one tree per square, exactly the plan of before. species_trees (blocks mode, optional): {species_id: trees} fixed tree counts (a top-up plan restores what a plan lost)."""
     seed = CFG["seed"] if seed is None else seed
+    spatial_diversity = CFG["spatial_diversity"] if spatial_diversity is None else bool(spatial_diversity)
     food_ids = sr.food_bearing_ids(ctx.species)
     blocks = (CFG["layout_mode"] if layout_mode is None else layout_mode) == "blocks"
     if (CFG["layout_mode"] if layout_mode is None else layout_mode) not in ("blocks", "points"):
@@ -434,12 +435,12 @@ def make_plan(ctx, purpose, n_saplings, zone=None, bbox=None, trees=None, seed=N
     Sm, Pm = S_sel[:, members], P_sel[members]
     W, feas = mt.weights(Sm, Pm, mult=wm)
     if blocks:
-        plan_b, summary = _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, int(n_saplings))
+        plan_b, summary = _finish_blocks(ctx, area_idx, species_df, members, sp, Sm, Pm, W, feas, palette, summary, seed, method, int(n_saplings), spatial_diversity)
         if explicit:
             summary["species_counts"] = counts_report(summary, species_counts, dict(zip(species_df.species_id.astype(int), species_df.common_name)))
         return plan_b, summary
     spatial_report = None
-    if CFG["spatial_diversity"]:
+    if spatial_diversity:
         xy_pts = ctx.sites.iloc[area_idx][["utm_e", "utm_n"]].to_numpy(dtype=float)
         res, spatial_report = mt.assign_spatial(W, feas, palette["quota"], xy_pts, seed=seed, method=method)
     else:

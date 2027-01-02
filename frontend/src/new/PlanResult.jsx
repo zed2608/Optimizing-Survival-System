@@ -14,9 +14,10 @@ import PlanWeather from './PlanWeather.jsx'
 import AdviceSection from './AdviceSection.jsx'
 import ProvisionalTag from './ProvisionalTag.jsx'
 import { shapeColor, shapePath } from './planShapes.js'
-import { GROUND_FLAGS, planSentence, plainWarning, whyWarning } from './plainWords.js'
+import { GROUND_FLAGS, planSentence, plainFlag, plainWarning, whyWarning } from './plainWords.js'
 import { formatDay, monthsText } from './season.js'
 import ViewSwitch from './ViewSwitch.jsx'
+import { useApi } from '../v2/useApi.js'
 
 const TABS = [
   { id: 'plan', label: 'Plan', icon: 'clipboard' },
@@ -37,6 +38,7 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
   const full = view === 'full'
   const s = result.summary
   const blocks = result.layout_mode === 'blocks'
+  const progress = useApi(blocks && result.plan_id ? `/plans/${result.plan_id}/progress?v=${fieldVersion}` : null)
   const lay = s.layout
   const c = result.campaign
   const items = result.plan
@@ -74,6 +76,8 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
   const nSlope = slopeItems.reduce((a, it) => a + (it.trees_planned ?? 1), 0)
   const nAll = items.reduce((a, it) => a + (it.trees_planned ?? 1), 0)
   const flaggedItems = items.filter((it) => nGround > 0 && it.flags.some((f) => GROUND_FLAGS.includes(f)) || nZoning > 0 && it.flags.includes('zoning_unconfirmed') || it.flags.includes('slope_graded'))
+  const reviewFlags = new Set([...GROUND_FLAGS, 'zoning_unconfirmed', 'slope_graded', 'field_needs_recheck', 'field_disputed', 'rehab_site_food_warning', 'habagat_washout'])
+  const reviewItems = items.filter((it) => it.zone_condition || it.flags.some((flag) => reviewFlags.has(flag)))
   const checkFirst = nGround > 0 || nZoning > 0 || nSlope > 0 || shortfall.length > 0
 
   // "Good to know": plain notes, each with an icon and a "Why?" tip
@@ -107,6 +111,11 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
       <section className="nw-pcard nw-planhead" aria-label="Plan">
         <h2 className="nw-loc-title">{c.name ?? 'Planting plan'}</h2>
         <p className="nw-plan-sentence">{planSentence(result)}</p>
+        {s.comparison_decision && (
+          <p className="nw-plain" role="status">
+            Selected after comparison: {s.comparison_decision.selected_variant === 'baseline_hungarian' ? 'Baseline Hungarian' : 'Spatial adjustment (experimental)'}. Reason: {s.comparison_decision.decision_reason}
+          </p>
+        )}
         <div className="nw-bignums" role="group" aria-label="The plan in three numbers" data-tour="r-plan-numbers">
           <div className="nw-bignum">
             <strong><CountUp value={s.saplings_placed} /></strong>
@@ -159,6 +168,10 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
             Overall match <MatchChip w={s.mean_W} />
           </div>
         )}
+        <div className="nw-loc-line" aria-label="Requested, assigned and confirmed planting counts">
+          Requested: <strong>{s.n_saplings_requested}</strong> · Assigned: <strong>{s.saplings_placed}</strong> · Confirmed planted:{' '}
+          <strong>{!blocks ? 'not tracked for points plans' : progress.status === 'ok' ? progress.data.trees.planted : progress.status === 'error' ? 'unavailable' : 'loading'}</strong>
+        </div>
       </section>
 
       {checkFirst && (
@@ -195,6 +208,31 @@ export default function PlanResult({ result, speciesInfo, view, onView, onOpenPo
               <Icon name="map" /> Show these on the map
             </button>
           )}
+        </section>
+      )}
+
+      {reviewItems.length > 0 && (
+        <section className="nw-pcard nw-reviewqueue" aria-label="Block review queue">
+          <div className="nw-pcard-head">
+            <h3>Review these {blocks ? 'blocks' : 'locations'} ({reviewItems.length})</h3>
+          </div>
+          <p className="muted">These locations have a recorded condition or warning to check before planting. A planned location is not field or permit approval.</p>
+          <ul>
+            {reviewItems.slice(0, 30).map((item) => {
+              const reasons = item.flags.filter((flag) => reviewFlags.has(flag)).map(plainFlag)
+              if (item.zone_condition) reasons.push(item.zone_condition)
+              return (
+                <li key={item.point_id}>
+                  <button type="button" className="nw-linkbtn" onClick={() => onOpenPoint(item)}>
+                    <Icon name="pin" size={14} /> {item.block_ref ?? item.point_ref} · {item.species}
+                    {blocks ? ` · ${item.trees_planned} trees` : ''}
+                  </button>
+                  <span>{[...new Set(reasons)].join(' · ')}</span>
+                </li>
+              )
+            })}
+          </ul>
+          {reviewItems.length > 30 && <p className="nw-hint">Showing 30 of {reviewItems.length}; use the planned-location list to review the rest.</p>}
         </section>
       )}
 
